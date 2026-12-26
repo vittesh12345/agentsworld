@@ -2,7 +2,7 @@ import { isAdult } from '../../engine/people';
 import type { Agent, Id, World } from '../../engine/types';
 
 /**
- * Who thinks with which local model. With several models installed, the sharpest people get the strongest one and the slowest get the weakest.
+ * Who thinks with which model, local or Claude. With several to choose from, the sharpest people get the strongest one and the slowest get the weakest.
  * People are ranked against each other, so it shifts as they learn, grow up, age and die.
  */
 export interface ModelInfo { name: string; params: number; size: number; version: number }
@@ -12,9 +12,10 @@ export function readModel(m: { name: string; size?: number; details?: { paramete
 }
 /** Bigger counts most. Between models of about the same size, the newer version wins. */
 export const strength = (m: ModelInfo) => Math.log2(m.params) + Math.min(m.version, 12) * 0.35;
-/** Up to three models, weakest first, leaving out any that would not fit in memory. */
+/** Up to three models, weakest first. One alone may fill 60% of memory. Several are kept loaded side by side, so together they get about a third: the rest belongs to the person's other programs. */
 export function ladder(models: ModelInfo[], memory: number): { rungs: string[]; tooBig: string[] } {
-  const fit = models.filter(m => m.size < memory * 0.6), sorted = [...fit].sort((a, b) => strength(a) - strength(b)); const rungs = sorted.length > 3 ? [sorted[0], sorted[sorted.length >> 1], sorted[sorted.length - 1]] : sorted; return { rungs: rungs.map(m => m.name), tooBig: models.filter(m => !fit.includes(m)).map(m => m.name) };
+  const fit = models.filter(m => m.size < memory * 0.6), sorted = [...fit].sort((a, b) => strength(a) - strength(b)); const pick = () => sorted.length > 3 ? [sorted[0], sorted[sorted.length >> 1], sorted[sorted.length - 1]] : [...sorted]; let rungs = pick(); while (rungs.length > 1 && rungs.reduce((s, m) => s + m.size, 0) > memory * 0.35) { sorted.pop(); rungs = pick(); }
+  return { rungs: rungs.map(m => m.name), tooBig: models.filter(m => !sorted.includes(m)).map(m => m.name) };
 }
 /** Born wits count most, then what they have learned. Age slowly takes some of it back. */
 export const sharpness = (a: Agent) => a.traits.intelligence * 0.75 + Math.min(1, Object.keys(a.knows).length / 10) * 0.25 - Math.max(0, a.age - 60) * 0.01;
