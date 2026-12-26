@@ -3,7 +3,7 @@ import { checkReply } from '../../engine/mind';
 import type { MindSource, World } from '../../engine/types';
 import { MODES, redact, type Config, type Mode } from '../config';
 import { cast } from './cast';
-import { ClaudeMind, Declined } from './claudeMind';
+import { ClaudeMind, Declined, type ClaudeBrain } from './claudeMind';
 import { fallbackThink } from './fallbackMind';
 import { Limited, LocalMind, type Station } from './localMind';
 import { buildPrompt } from './prompt';
@@ -19,8 +19,8 @@ export interface Host { world(): World; apply(key: number, r: MindReply, m: Mind
 
 export class MindGateway {
   local: LocalMind; claude: ClaudeMind; mode: Mode; log: CallLog[] = []; counts = { claude: 0, local: 0, fallback: 0, invalid: 0, retried: 0 }; watched: number | null = null; /** different local models for different people */ mix = true;
-  private jobs = new Map<number, Job>(); private running = { local: 0, claude: 0 }; private busy = new Map<string, number>(); private n = 1; private probing = 0; private failures = new Map<string, number>(); private paused = new Map<string, number>(); private avg = new Map<string, number>(); private loaded = new Map<string, string>(); private minds = { at: 0, key: '', map: new Map<number, Station>() };
-  constructor(private cfg: Config, private host: Host, opts: { claudeBaseUrl?: string } = {}) { this.mode = cfg.mode; this.local = new LocalMind(cfg.ollamaUrl, cfg.ollamaModel, cfg.localMinds, cfg.modelKeys); this.claude = new ClaudeMind(cfg.claudeModel, cfg.claudeBudgetUsd, cfg.hasClaudeKey, opts.claudeBaseUrl); }
+  private jobs = new Map<number, Job>(); private running = { local: 0, claude: 0 }; private busy = new Map<string, number>(); private n = 1; private probing = 0; private failures = new Map<string, number>(); private paused = new Map<string, number>(); private avg = new Map<string, number>(); private loaded = new Map<string, string>(); private minds = { at: 0, key: '', map: new Map<number, Station>() }; private claudes = { at: 0, key: '', map: new Map<number, ClaudeBrain>() };
+  constructor(private cfg: Config, private host: Host, opts: { claudeBaseUrl?: string } = {}) { this.mode = cfg.mode; this.local = new LocalMind(cfg.ollamaUrl, cfg.ollamaModel, cfg.localMinds, cfg.modelKeys); this.claude = new ClaudeMind(cfg.claudeModel, cfg.claudeMinds, cfg.claudeBudgetUsd, cfg.hasClaudeKey, opts.claudeBaseUrl); }
 
   setMode(m: Mode) { if (!MODES.includes(m)) return; this.mode = m; for (const j of this.jobs.values()) j.skip.clear(); this.pump(); }
   async probe() { this.probing = Date.now(); await this.local.probe(); this.pump(); }
@@ -30,7 +30,14 @@ export class MindGateway {
     const up = this.working(); if (!this.mix || up.length < 2) return up[up.length - 1]; const key = up.map(x => x.id).join('|');
     if (Date.now() - this.minds.at > 1000 || this.minds.key !== key) this.minds = { at: Date.now(), key, map: cast(this.host.world(), up) }; return this.minds.map.get(agent) ?? up[0];
   }
-  setMix(v: boolean) { this.mix = v; this.minds.at = 0; this.pump(); }
+  /** The Claude this person thinks with, shared out the same way. */
+  claudeBrain(agent: number): ClaudeBrain | undefined {
+    const up = this.claude.working; if (!this.mix || up.length < 2) return up[up.length - 1]; const key = up.map(x => x.id).join('|');
+    if (Date.now() - this.claudes.at > 1000 || this.claudes.key !== key) this.claudes = { at: Date.now(), key, map: cast(this.host.world(), up) }; return this.claudes.map.get(agent) ?? up[0];
+  }
+  /** What this person usually thinks with under the current mode, for the page. */
+  brainName(agent: number): string { return (['claude_always', 'claude_important'].includes(this.mode) && this.claude.available() ? this.claudeBrain(agent)?.id : undefined) ?? this.brain(agent)?.id ?? ''; }
+  setMix(v: boolean) { this.mix = v; this.minds.at = this.claudes.at = 0; this.pump(); }
   private localUp() { return this.working().length > 0; }
 
   /** Which minds may answer this request, in order of preference, under the current mode. */
@@ -66,8 +73,8 @@ export class MindGateway {
     const line = at?.url ?? 'claude', count = (d: number) => { this.running[lane] += d; this.busy.set(line, (this.busy.get(line) ?? 0) + d); }; if (at) this.loaded.set(line, at.id); j.lane = lane; count(1); const t0 = Date.now(); j.abort = new AbortController(); const timer = setTimeout(() => j.abort!.abort(), 75_000); let problem: string | null = null, tokensIn = 0, tokensOut = 0, cost = 0;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        if (!this.host.isPending(j.req.key)) return; const p = buildPrompt(this.host.world(), j.req, lane === 'local');
-        try { const r = await (lane === 'local' ? this.local.think(p, problem, j.abort.signal, at) : this.claude.think(p, problem, j.abort.signal)); tokensIn += r.tokensIn ?? 0; tokensOut += r.tokensOut ?? 0; cost += r.costUsd ?? 0; if (!this.jobs.has(j.req.key)) return; const label = new Map(j.req.options.map(o => [o.id, o.label])); r.reply.plan = r.reply.plan.map(s => label.get(s.trim()) ?? (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(s) ? s.replaceAll('_', ' ') : s)); problem = checkReply(j.req, r.reply); if (!problem) { const ms = Date.now() - t0; this.avg.set(line, (this.avg.get(line) ?? ms) * 0.8 + ms * 0.2); this.failures.delete(line); this.finish(j, r.reply, { source: lane, model: r.model, ms, retried: attempt > 0, note: j.notes.join('; ') || undefined }, { tokensIn, tokensOut, costUsd: cost }); return; } }
+        if (!this.host.isPending(j.req.key)) return; const cb = lane === 'claude' ? this.claudeBrain(j.req.agent) : undefined; const p = buildPrompt(this.host.world(), j.req, lane === 'local', cb?.narrow && this.mix);
+        try { const r = await (lane === 'local' ? this.local.think(p, problem, j.abort.signal, at) : this.claude.think(p, problem, j.abort.signal, cb)); tokensIn += r.tokensIn ?? 0; tokensOut += r.tokensOut ?? 0; cost += r.costUsd ?? 0; if (!this.jobs.has(j.req.key)) return; const label = new Map(j.req.options.map(o => [o.id, o.label])); r.reply.plan = r.reply.plan.map(s => label.get(s.trim()) ?? (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(s) ? s.replaceAll('_', ' ') : s)); problem = checkReply(j.req, r.reply); if (!problem) { const ms = Date.now() - t0; this.avg.set(line, (this.avg.get(line) ?? ms) * 0.8 + ms * 0.2); this.failures.delete(line); this.finish(j, r.reply, { source: lane, model: r.model, ms, retried: attempt > 0, note: j.notes.join('; ') || undefined }, { tokensIn, tokensOut, costUsd: cost }); return; } }
         catch (e) { if (!(e instanceof InvalidReply)) throw e; problem = e.message; }
         this.counts.invalid++; if (attempt === 0) this.counts.retried++;
       }
@@ -82,7 +89,8 @@ export class MindGateway {
   }
   /** Which model serves how many people, strongest first. */
   private crew() { const n = new Map<string, number>(); for (const a of Object.values(this.host.world().agents)) if (a.age >= 14) { const b = this.brain(a.id); if (b) n.set(b.id, (n.get(b.id) ?? 0) + 1); } const up = this.working(); return [...this.local.stations].reverse().map(x => ({ model: x.id, people: n.get(x.id) ?? 0, remote: x.remote, up: up.includes(x), backIn: Math.max(0, Math.round(((this.paused.get(x.url) ?? 0) - Date.now()) / 1000)), avgMs: Math.round(this.avg.get(x.url) ?? 0) })); }
+  private claudeCrew() { const n = new Map<string, number>(); for (const a of Object.values(this.host.world().agents)) if (a.age >= 14) { const b = this.claudeBrain(a.id); if (b) n.set(b.id, (n.get(b.id) ?? 0) + 1); } const up = this.claude.working; return [...this.claude.brains].reverse().map(x => ({ model: x.id, people: n.get(x.id) ?? 0, up: up.includes(x) })); }
   /** Decisions a language model still owes the world. */
   get backlog() { return this.jobs.size; }
-  status() { const l = this.local, c = this.claude; c.available(); return { mode: this.mode, queue: this.jobs.size, running: { ...this.running }, counts: { ...this.counts }, local: { up: this.localUp(), model: l.model, models: l.models, minds: this.crew(), tooBig: l.tooBig, missing: l.missing, remote: l.stations.some(x => x.remote), error: l.error, avgMs: Math.round(l.main ? this.avg.get(l.main.url) ?? 0 : 0) }, claude: { configured: c.configured, up: c.configured && c.available(), model: c.model, error: c.error, spentUsd: Math.round(c.spentUsd * 1e4) / 1e4, budgetUsd: c.budgetUsd }, log: this.log.slice(-60) }; }
+  status() { const l = this.local, c = this.claude; c.available(); return { mode: this.mode, queue: this.jobs.size, running: { ...this.running }, counts: { ...this.counts }, local: { up: this.localUp(), model: l.model, models: l.models, minds: this.crew(), tooBig: l.tooBig, missing: l.missing, remote: l.stations.some(x => x.remote), error: l.error, avgMs: Math.round(l.main ? this.avg.get(l.main.url) ?? 0 : 0) }, claude: { configured: c.configured, up: c.configured && c.available(), model: c.model, minds: this.claudeCrew(), skipped: c.skipped, error: c.error, spentUsd: Math.round(c.spentUsd * 1e4) / 1e4, budgetUsd: c.budgetUsd }, log: this.log.slice(-60) }; }
 }

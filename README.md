@@ -51,7 +51,7 @@ People are ranked by wits and learning, so it shifts as they learn, grow up and 
 LOCAL_MINDS=qwen3:0.6b,qwen3:1.7b,qwen3:4b
 ```
 
-Models on one computer usually take turns. To have them think at the same time, give each its own address:
+Models stay loaded, so leave plenty of memory for everything else you have open. Three models plus several answers at once can freeze a 24 GB computer. Models on one computer usually take turns. To have them think at the same time, give each its own address:
 
 ```
 LOCAL_MINDS=qwen3:0.6b,qwen3:4b@http://192.168.1.20:11434
@@ -78,7 +78,17 @@ Put your key in `.env`, which is never committed:
 ANTHROPIC_API_KEY=...
 ```
 
-Restart the server and pick a mode under **Minds**. The default model is `claude-opus-5-6`. `CLAUDE_MODEL=claude-haiku-5-5` costs far less per decision. The server stops calling Claude at about `CLAUDE_BUDGET_USD` (2 dollars) for each run; that figure is the game's own estimate, so set a limit in the Claude Console too. If Claude's safety systems decline a request, the API may answer with another Claude model, and the game shows whichever one replied. Claude Opus 5.6 requires 30-day data retention on your account.
+Restart the server and pick a mode under **Minds**. The default model is `claude-haiku-5-5`, and `CLAUDE_MODEL` picks another one. The game never uses Opus, even if you name it.
+
+To make some people sharper than others, list several minds, weakest first. `:low`, `:medium` and `:high` say how hard the model thinks:
+
+```
+CLAUDE_MINDS=claude-haiku-5-5:low,claude-haiku-5-5:medium,claude-haiku-5-5:high
+```
+
+You can put `claude-sonnet-5-6:low` last for a bigger gap, at about twenty times Haiku's price for those people. The slowest group also sees fewer options and memories at once.
+
+The server stops calling Claude at about `CLAUDE_BUDGET_USD` (2 dollars) for each run. That figure is the game's own estimate and starts over with each restart, so set a limit in the Claude Console too. If Sonnet's safety systems decline a request, an older Sonnet may answer instead, and the game shows whichever one replied.
 
 The key is read by the server and used only to call Claude. It is never sent to the page, written to a save or logged, and the tests check that.
 

@@ -6,7 +6,7 @@ import type { Building, Id, ResourceNode, WorldEvent } from '../engine/types';
 export interface MindStatus {
   mode: string; queue: number; running: { local: number; claude: number }; counts: { claude: number; local: number; fallback: number; invalid: number; retried: number };
   local: { up: boolean; model: string; models: string[]; minds: { model: string; people: number; remote: boolean; up: boolean; backIn: number; avgMs: number }[]; tooBig: string[]; missing: string[]; remote: boolean; error: string; avgMs: number };
-  claude: { configured: boolean; up: boolean; model: string; error: string; spentUsd: number; budgetUsd: number };
+  claude: { configured: boolean; up: boolean; model: string; minds: { model: string; people: number; up: boolean }[]; skipped: string[]; error: string; spentUsd: number; budgetUsd: number };
   log: { id: number; at: number; agent: string; type: string; category: string; source: 'claude' | 'local' | 'fallback'; model?: string; ms: number; waitedMs: number; ok: boolean; retried: boolean; note?: string; tokensIn?: number; tokensOut?: number; costUsd?: number }[];
 }
 export type Overlay = 'none' | 'hunger' | 'danger' | 'groups' | 'ownership' | 'jobs' | 'wealth' | 'territory' | 'influence';
