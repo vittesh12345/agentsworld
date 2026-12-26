@@ -1,0 +1,145 @@
+# The First Society
+
+Ten to twenty people wake in a cave. Each has their own needs, memories, beliefs, feelings, promises and secrets, and each decides for themselves what to do. What follows (tools, huts, fields, families, quarrels, trade, leaders, laws, faiths, money) happens only if they come to it on their own. You watch, and now and then you whisper.
+
+The world runs on a small server on your computer. The browser only shows it. It keeps running when you close the page.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. `npm run dev` starts the world server (port 8787) and the page together. To build the page and serve everything from the one server instead, run `npm start` and open http://localhost:8787.
+
+That is enough to play. With nothing else installed, every decision is made by **FallbackMind**, and the game says so.
+
+## Who does the thinking
+
+| Mind | What it is | Needed |
+|---|---|---|
+| **LocalMind** | An open model running in Ollama on your computer | [Ollama](https://ollama.com) and a model |
+| **HostedMind** | An open model at another address you list yourself | An address, usually a key |
+| **ClaudeMind** | Claude, called only by the server | `ANTHROPIC_API_KEY` |
+| **FallbackMind** | A scoring system that weighs needs, nature, memories, ties and goals. **Not a language model.** | Nothing |
+
+Every decision is stamped with the mind and model that made it, and you can see the stamp in the game. A fallback decision is never shown as a model's.
+
+### Ollama
+
+```bash
+ollama pull qwen3:1.7b
+```
+
+Start the game and it finds the model by itself. Bigger models think better and answer more slowly. On a computer without a graphics card, expect several seconds for each decision even from a small one. The world slows its clock while people are thinking, so they act on their own answers. You can turn that off in the Minds panel.
+
+### Different models for different people
+
+Install more than one model and the sharpest people get the strongest, the slowest the weakest:
+
+```bash
+ollama pull qwen3:0.6b
+ollama pull qwen3:4b
+```
+
+People are ranked by wits and learning, so it shifts as they learn, grow up and grow old. The game uses up to three installed models by itself and skips any too big for your memory. To choose them yourself, copy `.env.example` to `.env` and list them, weakest first:
+
+```
+LOCAL_MINDS=qwen3:0.6b,qwen3:1.7b,qwen3:4b
+```
+
+Models on one computer usually take turns. To have them think at the same time, give each its own address:
+
+```
+LOCAL_MINDS=qwen3:0.6b,qwen3:4b@http://192.168.1.20:11434
+```
+
+List as many as there are people and everyone gets their own. If one stops answering, its people borrow the others until it is back.
+
+### Hosted open models
+
+Addresses ending in `/v1` are treated as chat-completions services, such as OpenRouter or Groq:
+
+```
+LOCAL_MINDS=qwen3:1.7b,some/model:free@https://openrouter.ai/api/v1
+OPENROUTER_API_KEY=...
+```
+
+Two things to know. What people think and say is sent to that service. And free plans are small: at the time of writing OpenRouter's free models allow [20 requests a minute and 50 a day](https://openrouter.ai/pricing), which a busy valley uses up in minutes. When a limit is reached the game waits as long as it is told to and uses your other models or FallbackMind meanwhile.
+
+### Claude
+
+Put your key in `.env`, which is never committed:
+
+```
+ANTHROPIC_API_KEY=...
+```
+
+Restart the server and pick a mode under **Minds**. The default model is `claude-opus-5-6`. `CLAUDE_MODEL=claude-haiku-5-5` costs far less per decision. The server stops calling Claude at about `CLAUDE_BUDGET_USD` (2 dollars) for each run; that figure is the game's own estimate, so set a limit in the Claude Console too. If Claude's safety systems decline a request, the API may answer with another Claude model, and the game shows whichever one replied. Claude Opus 5.6 requires 30-day data retention on your account.
+
+The key is read by the server and used only to call Claude. It is never sent to the page, written to a save or logged, and the tests check that.
+
+### Modes
+
+- **Automatic fallback** uses whichever mind is ready. When models fall behind, FallbackMind takes the overflow.
+- **Local model only** never calls Claude.
+- **Claude for important decisions** sends politics, conflict, inventions and life events to Claude and everything else to local models.
+- **Claude whenever available** uses Claude until the budget is spent.
+- **No language model** uses FallbackMind for everything.
+
+Whatever the mode, small children and split-second danger always use FallbackMind.
+
+## Watching
+
+Drag to move and scroll to zoom. Click a person or a building.
+
+- **Watch** shows a person's plan, goals, needs, ties, memories and whole life. Their thoughts stay private until you press **Listen in**, and until then the server does not send them.
+- **Show**, under the small map, colours the valley by hunger, danger, groups, ownership, jobs, wealth, territory or influence.
+- **Director** cuts between the most interesting things by itself.
+- The film icon beside an event replays it.
+- **Voice** is your only power: whisper a priority, suggest a law, leave a gift, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
+
+Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, `+` and `-` zoom, `0` whole valley, `Esc` let go.
+
+The world saves itself every minute to `saves/autosave.json`. Named saves are in the **Saves** panel.
+
+## See it happen without a screen
+
+```bash
+npm run demo
+```
+
+This runs ordinary worlds that nobody steers and waits for one story to happen by itself: two people talk, one gives their word, both remember it differently, their feelings change, a plan is made, and later the promise is kept.
+
+```bash
+npm test
+npm run sim -- --days 40 --seed 7 --events
+```
+
+## How it works
+
+```
+engine/   the world: what is physically possible. Pure TypeScript, no network, plain data.
+server/   keeps the one true world running, saves it, and talks to the page
+  minds/  the gateway and the minds
+src/      the page: map, people, panels. It holds no secrets and makes no decisions.
+```
+
+1. When someone needs to decide, the engine lists what their body could do right now.
+2. The gateway queues the question. It favours urgent matters, replies, and whoever you are watching.
+3. The mind gets **only that person's own view**: their feelings, memories, beliefs, promises, and what they can see and hear. Nobody else's thoughts, memories or lies are ever included.
+4. It answers with structured data: a private thought, a choice, words, a plan, and any changes of heart.
+5. The engine checks the answer. If it is impossible it asks once more, then lets FallbackMind decide.
+6. The choice has consequences, and everyone involved remembers their own version.
+
+Models are asked once per decision, never per frame. Plans carry on without asking again until something changes.
+
+## Limits
+
+- The population stops at 60.
+- The people share a computer, and usually a model, but never a memory. They are not separate programs.
+- Small local models sometimes reason oddly. The engine keeps their choices possible, not wise.
+- The server listens only to your own computer. There are no accounts, so do not put it on the open internet.

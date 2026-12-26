@@ -1,0 +1,78 @@
+import { BUILDINGS, ITEMS, TECHS } from '../../engine/constants';
+import { nameOf, regard } from '../../engine/people';
+import { pick, rand } from '../../engine/rng';
+import type { Option } from '../../engine/options';
+import type { Agent, Convo, Id, Stance, Topic, World } from '../../engine/types';
+
+/** Words for the fallback mind. These are written phrases coloured by temperament, not language-model output. */
+type Tone = 'blunt' | 'warm' | 'sly' | 'shy' | 'grand' | 'plain';
+export function toneOf(a: Agent): Tone {
+  const t = a.traits; const c: [Tone, number][] = [['blunt', t.temper * 0.7 + (1 - t.empathy) * 0.5], ['warm', t.empathy * 0.7 + t.sociability * 0.5], ['sly', (1 - t.honesty) * 1.15], ['shy', (1 - t.sociability) * 0.7 + (1 - t.courage) * 0.4], ['grand', t.ambition * 0.75 + t.courage * 0.35], ['plain', 0.62]]; return c.sort((x, y) => y[1] - x[1])[0][0];
+}
+type Bank = Partial<Record<Tone | 'any', string[]>>;
+const say = (w: World, a: Agent, b: Bank) => { const t = toneOf(a); const own = b[t]; return pick(w, own && (rand(w) < 0.72 || !b.any) ? own : b.any ?? own ?? ['…']); };
+const weatherTalk = (w: World) => w.weather.kind === 'rain' ? 'this rain' : w.weather.kind === 'snow' ? 'this snow' : w.weather.kind === 'drought' ? 'this dry sky' : w.weather.kind === 'storm' ? 'that thunder' : 'this fine day';
+
+export function opening(w: World, a: Agent, b: Agent, topic: Topic, x: Convo['args'], lie = false): string {
+  const n = b.name, about = x.about != null ? nameOf(w, x.about) : ''; const it = x.item ? ITEMS[x.item].name : '', gv = x.give ? ITEMS[x.give].name : ''; const site = x.building != null && w.buildings[x.building] ? BUILDINGS[w.buildings[x.building].kind].name : 'work'; const tech = x.tech ? TECHS[x.tech].name : '';
+  const mem = x.memory != null ? a.memories.find(m => m.id === x.memory) : null; const worry = a.needs.food < 40 ? 'My belly keeps me awake.' : a.needs.shelter < 35 ? 'I am tired of sleeping on stone.' : a.needs.social < 40 ? 'It has been quiet lately.' : '';
+  switch (topic) {
+    case 'chat': return say(w, a, { any: [`How are you holding up, ${n}?`, `${n}. What do you make of ${weatherTalk(w)}?`, `Walk with me a moment, ${n}. ${worry}`.trim(), `I was just thinking of you, ${n}.`], blunt: [`${n}. You look terrible.`, `Still here, then, ${n}?`, `Say something worth hearing, ${n}.`], warm: [`There you are, ${n}. Sit with me.`, `You look tired, ${n}. Have you eaten?`, `I’m glad it’s you, ${n}.`], sly: [`${n}! I was hoping to run into you.`, `You hear things, ${n}. What have you heard?`], shy: [`Oh — ${n}. Hello.`, `${n}… may I sit here?`], grand: [`One day they’ll tell stories about us, ${n}.`, `Look at all this, ${n}. We could make something of it.`] });
+    case 'gossip': return lie ? say(w, a, { any: [`You didn’t hear it from me, ${n}, but ${about} can’t be trusted.`, `${about} has been saying things about you, ${n}.`, `I saw ${about} hiding food, ${n}. Plenty of it.`] }) : `${say(w, a, { any: [`Have you heard, ${n}?`, `I have to tell someone, ${n}.`], sly: [`Keep this between us, ${n}.`], blunt: [`You should know this, ${n}.`] })} ${retell(w, a, mem?.text ?? `${about} is not what they seem.`)}`;
+    case 'teach': return tech ? say(w, a, { any: [`Watch my hands, ${n}. This is how you do it — ${tech}.`, `Come here, ${n}. I’ll show you ${tech}.`], warm: [`You’ll be better at this than me, ${n}. Let me show you ${tech}.`], grand: [`Remember who taught you ${tech}, ${n}.`], blunt: [`You’re doing it wrong, ${n}. Look. ${tech[0].toUpperCase() + tech.slice(1)}.`] }) : say(w, a, { any: [`Let me show you a better way, ${n}.`, `Try it like this, ${n}.`] });
+    case 'learn': return say(w, a, { any: [`How do you do that, ${n}? ${tech[0]?.toUpperCase()}${tech.slice(1)} — teach me.`, `Would you show me ${tech}, ${n}?`], shy: [`${n}… I’ve been watching you work. Could I learn ${tech}?`], blunt: [`Show me ${tech}, ${n}.`] });
+    case 'ask_food': return say(w, a, { any: [`I haven’t eaten, ${n}. Can you spare anything?`, `Please, ${n}. Just a little food.`], blunt: [`I’m hungry, ${n}, and you’re not.`], shy: [`I wouldn’t ask, ${n}, but…`], sly: [`Share with me now, ${n}, and I’ll remember it when you’re short.`], warm: [`I hate to ask you, ${n}. I’m so hungry.`] });
+    case 'give': return say(w, a, { any: [`Here, ${n}. Eat.`, `Take this, ${n}. You need it more than I do.`], blunt: [`Eat this before you fall over, ${n}.`], warm: [`I kept some ${it} for you, ${n}.`], grand: [`No one goes hungry while I’m here, ${n}.`] });
+    case 'trade': return say(w, a, { any: [`${x.giveN} ${gv} for ${x.n} ${it}, ${n}?`, `I have ${gv}, you have ${it}. ${x.giveN} for ${x.n}?`], sly: [`Only for you, ${n}: ${x.giveN} fine ${gv} for a mere ${x.n} ${it}.`], blunt: [`${x.giveN} ${gv}. ${x.n} ${it}. Yes or no, ${n}?`] });
+    case 'hire': return say(w, a, { any: [`Work on the ${site} with me, ${n}, and ${x.pay} ${it} are yours.`, `I’ll pay you, ${n}. ${x.pay} ${it} for help with the ${site}.`] });
+    case 'ask_help': return say(w, a, { any: [`I can’t raise this ${site} alone, ${n}. Will you help me tomorrow?`, `Lend me your hands for the ${site}, ${n}. I’ll do the same for you.`], blunt: [`I need another pair of arms for the ${site}, ${n}.`], warm: [`It would mean a great deal, ${n}, if you’d help me with the ${site}.`] });
+    case 'court': return say(w, a, { any: [`I like it when you laugh, ${n}.`, `Come and see the river with me, ${n}.`, `I found this and thought of you, ${n}.`], shy: [`${n}, I… made you something. It isn’t much.`], blunt: [`I think about you, ${n}. There. I’ve said it.`], grand: [`You deserve better than a cave, ${n}. I’ll build it for you.`] });
+    case 'union': return say(w, a, { any: [`Share my fire, ${n}. Not for a season. For good.`, `I want to grow old beside you, ${n}. Will you have me?`], shy: [`${n}… stay with me? Always, I mean.`], blunt: [`Let’s stop pretending, ${n}. Live with me.`] });
+    case 'apologise': return say(w, a, { any: [`I wronged you, ${n}. I’m sorry.`, `I’ve carried it long enough, ${n}. I was wrong.`], sly: [`Let’s forget all that, ${n}. I’m sorry, of course.`] });
+    case 'forgive': return say(w, a, { any: [`It’s done, ${n}. I’m not angry anymore.`, `I’m tired of hating you, ${n}. Let it go with me.`] });
+    case 'confront': return say(w, a, { any: [`I know what you did, ${n}.`, `Look at me, ${n}. Did you think I’d forget?`], blunt: [`You’ve got some nerve standing there, ${n}.`], shy: [`What you did wasn’t right, ${n}. I had to say it.`] });
+    case 'threaten': return say(w, a, { any: [`Hand over the food, ${n}. I won’t ask twice.`, `You can give it to me, ${n}, or I can take it.`] });
+    case 'seek_support': return say(w, a, { any: [`Someone has to decide things here, ${n}. Stand with me.`, `If I spoke for us all, ${n}, would you stand behind me?`], grand: [`I can lead us out of this cave, ${n}. But not alone.`], sly: [`I won’t forget who stood with me early, ${n}.`], warm: [`I only want everyone fed and safe, ${n}. Help me do it.`] });
+    case 'oppose_leader': return say(w, a, { any: [`Who made ${nameOf(w, w.leader)} our leader, ${n}? I didn’t.`, `${nameOf(w, w.leader)} eats while others work. You’ve seen it, ${n}.`], blunt: [`${nameOf(w, w.leader)} is a fool, ${n}, and we’re bigger fools for following.`] });
+    case 'recruit_clan': return `${say(w, a, { any: ['You belong with us', 'We look after our own', 'Come under our name'] })}, ${n}. ${a.clan != null ? w.clans[a.clan]?.name : 'Us'}. Will you?`;
+    case 'preach': return say(w, a, { any: [`Do you ever feel it watching, ${n}? ${a.faith != null ? w.institutions[a.faith]?.name : 'The sky'} has a name now.`, `When the storm came, ${n}, I understood. Let me tell you.`] });
+    case 'warn': return `Be careful, ${n}. ${mem?.text ?? 'There are wolves about.'}`;
+    case 'share_map': return say(w, a, { any: [`I’ve walked further than anyone, ${n}. Let me tell you what’s out there.`, `There’s more beyond the river than you think, ${n}.`] });
+    case 'comfort': return say(w, a, { any: [`I’m here, ${n}.`, `You don’t have to talk, ${n}. I’ll sit with you.`], blunt: [`It gets easier, ${n}. Not soon.`] });
+    default: return `${n}.`;
+  }
+}
+const retell = (w: World, a: Agent, text: string) => { const s = text.replace(/\bme\b/g, 'me'); return /^I /.test(s) ? s : s; };
+
+export function answer(w: World, b: Agent, a: Agent, c: Convo, st: Stance): string {
+  const n = a.name, x = c.args, it = x.item ? ITEMS[x.item].name : 'that'; const like = regard(b, a.id) > 0.25;
+  const B: Partial<Record<Topic, Partial<Record<Stance, Bank>>>> = {
+    chat: { accept: { any: [`Better for seeing you, ${n}.`, `Tired. But the day was good.`, `The same as ever. And you?`], shy: ['Fine. I’m… fine.'], blunt: ['Alive.'], warm: [`Sit, sit. Tell me everything.`], grand: ['Planning, always planning.'] }, evade: { any: ['Another time.', 'Hm? Oh. Yes.'] }, refuse: { any: [`Not now, ${n}.`], blunt: ['Leave me be.'] }, hostile: { any: [`I have nothing to say to you, ${n}.`] } },
+    gossip: { accept: { any: ['I knew it. I knew something was wrong.', 'Really? I’ll keep my eyes open.'], warm: ['That’s sad to hear.'], sly: ['Interesting. Go on.'] }, evade: { any: ['People say all sorts of things.', 'I’d rather hear it from them.'] }, refuse: { any: [`I don’t believe that, ${n}.`, 'You shouldn’t spread that.'] }, hostile: { any: [`And what do you say about me when I’m gone, ${n}?`] } },
+    teach: { accept: { any: ['Slower. Show me again.', 'Oh! So that’s how.'], blunt: ['Huh. Clever.'] }, refuse: { any: ['I like my own way.', 'Not today.'] }, evade: { any: ['Mm. Maybe later.'] }, hostile: { any: ['I don’t need you to teach me anything.'] } },
+    learn: { accept: { any: [`Come closer, ${n}. Watch.`, 'Good. I hoped someone would ask.'], grand: ['Learn it well. I won’t be here forever.'], blunt: ['Pay attention. I’ll show you once.'] }, refuse: { any: ['I found that out myself. So can you.', 'And what would I have then, that you don’t?'], sly: ['That’s worth something, you know.'] }, evade: { any: ['It’s harder than it looks.'] }, hostile: { any: ['Not you.'] } },
+    ask_food: { accept: { any: ['Here. Take it.', 'Eat. We’ll find more.'], warm: [`Of course, ${n}. Why didn’t you say sooner?`], blunt: ['Fine. Take it.'] }, refuse: { any: ['I have my own to feed.', 'I can’t. I’m sorry.'], blunt: ['Find your own.'], sly: ['I wish I could. I’ve nothing left.'] }, evade: { any: ['Ask me tomorrow.'], sly: ['I ate the last of it, truly.'] }, counter: { any: ['A little. But you’ll owe me.'] }, hostile: { any: ['Always asking. Never gathering.'] } },
+    give: { accept: { any: [`Thank you, ${n}. I won’t forget this.`, 'You’re kind.'], blunt: ['… Thanks.'], shy: ['For me? Thank you.'] }, refuse: { any: ['Keep it. I’ll manage.'], blunt: ['I don’t need pity.'] }, evade: { any: ['Are you sure?'] }, hostile: { any: ['What do you want for it?'] } },
+    trade: { accept: { any: ['Done.', 'Fair enough. Done.'], sly: ['You drive a hard bargain. Done.'] }, refuse: { any: ['No. Mine’s worth more.', 'I’ll keep what I have.'] }, counter: { any: [`Add a little more and it’s yours.`] }, evade: { any: ['Let me think on it.'] }, hostile: { any: ['Do I look like a fool?'] } },
+    hire: { accept: { any: ['Agreed. When do we start?', `For ${x.pay} ${it}? I’m yours for the day.`] }, refuse: { any: ['I have work of my own.', 'Not for that.'] }, counter: { any: ['For a bit more, I would.'] }, evade: { any: ['Maybe. Ask me tomorrow.'] }, hostile: { any: ['I’m nobody’s ox.'] } },
+    ask_help: { accept: { any: ['You have my word. I’ll come.', 'Of course. Tomorrow.'], warm: [`You never need to ask twice, ${n}. I promise.`], sly: ['Naturally. You can count on me.'] }, refuse: { any: ['I can’t. Too much of my own to do.'], blunt: ['Build your own roof.'] }, evade: { any: ['If I find the time…'] }, counter: { any: ['If you help me with mine after.'] }, hostile: { any: ['Why would I help you?'] } },
+    court: { accept: { any: ['… I’d like that.', 'You’re sweeter than you look.'], shy: ['*smiles at the ground*'], blunt: ['Took you long enough.'] }, refuse: { any: [`You’re kind, ${n}. But no.`] }, evade: { any: ['You’re strange today.'] }, hostile: { any: ['Don’t.'] } },
+    union: { accept: { any: ['Yes. Yes, I will.', 'I was wondering when you’d ask.'], shy: ['*takes your hand*'] }, refuse: { any: [`I can’t, ${n}. I’m sorry.`, 'My heart isn’t there.'] }, evade: { any: ['Give me time.'] }, hostile: { any: ['Never.'] } },
+    apologise: { accept: { any: ['I believe you. Let’s start again.', 'It took you long enough. All right.'] }, refuse: { any: ['Words are easy.', 'Not yet. Maybe not ever.'] }, evade: { any: ['We’ll see.'] }, hostile: { any: ['Keep your sorry.'] } },
+    forgive: { accept: { any: ['… Thank you. I mean it.', 'I didn’t deserve that.'] }, evade: { any: ['If you say so.'] }, refuse: { any: ['I never did anything wrong.'] }, hostile: { any: ['Forgive me? I should forgive you!'] } },
+    confront: { accept: { any: ['You’re right. I did it, and I’m ashamed.', 'I was desperate. I’m sorry.'] }, evade: { any: ['I don’t know what you mean.', 'You’ve got the wrong person.'] }, refuse: { any: ['I’d do it again.', 'You’d have done the same.'] }, hostile: { any: ['Say that again and see what happens!'] } },
+    threaten: { accept: { any: ['Take it. Just go.'] }, refuse: { any: ['No.', 'Try it.'] }, evade: { any: ['Easy… easy. Let’s talk.'] }, hostile: { any: ['Come on, then!'] } },
+    seek_support: { accept: { any: [`I’d follow you, ${n}.`, 'Someone should. Better you than most.'] }, refuse: { any: ['No one tells me how to live.', 'You? No.'] }, evade: { any: ['I’ll think on it.'], sly: ['You know I’ve always admired you.'] }, hostile: { any: ['You only want to be obeyed.'] } },
+    oppose_leader: { accept: { any: ['I’ve thought the same.', 'Quietly, but yes. I agree.'] }, refuse: { any: ['I trust our leader.', 'Careful who hears you.'] }, evade: { any: ['Lower your voice.'] }, hostile: { any: ['I’ll be sure they hear what you said.'] } },
+    recruit_clan: { accept: { any: ['I’d be proud to.', 'Yes. I’m with you.'] }, refuse: { any: ['I stand on my own.'] }, evade: { any: ['Let me think.'] }, hostile: { any: ['With you lot? No.'] } },
+    preach: { accept: { any: ['I’ve felt it too.', 'Tell me more.'] }, refuse: { any: ['It’s just weather.', 'I believe in what I can touch.'] }, evade: { any: ['Mm.'] }, hostile: { any: ['Don’t fill the children’s heads with that.'] } },
+  };
+  const s = B[c.topic]?.[st] ?? B.chat![st] ?? { any: [like ? 'All right.' : 'Hm.'] }; return say(w, b, s);
+}
+export function closing(w: World, a: Agent, b: Agent, st: Stance | null, id: string): string {
+  if (id === 'press') return say(w, a, { any: ['Think again. Please.', 'Hear me out. It’s good for both of us.'], blunt: ['That’s not good enough.'], sly: ['You’d regret missing this.'] });
+  if (id === 'part_coldly') return say(w, a, { any: ['I’ll remember that.', 'As you like.'], blunt: ['Then we’re done.'], shy: ['Oh. All right.'] });
+  return st === 'accept' ? say(w, a, { any: ['Good.', 'I’m glad.', `Thank you, ${b.name}.`] }) : say(w, a, { any: ['I understand.', 'Another day, then.'], warm: ['No harm done.'] });
+}
+export const voteLine = (w: World, a: Agent, yes: boolean) => say(w, a, yes ? { any: ['I say yes.', 'It’s only right.', 'We should have done this long ago.'], blunt: ['Yes. Obviously.'], shy: ['I… agree.'] } : { any: ['No. It’s not needed.', 'I won’t be bound by that.', 'And who decides, afterwards?'], blunt: ['No. Never.'], sly: ['It sounds good. That’s what worries me.'] });
+export type { Id, Option };
