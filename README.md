@@ -121,6 +121,19 @@ The world saves itself every minute to `saves/autosave.json`. Named saves are in
 
 Open **You** to arrive under a name of your own, or press **Play as** on anyone aged 14 or over. You choose from the same kinds of actions as everyone else, under the same rules of the world. Only temperament stops hiding things from you: a gentle person can still pick a fight if you say so.
 
+When you become someone, the map gives way to a view on foot. Switch between **Map**, **Behind** and **Eyes** at the bottom of the screen, or press `V`.
+
+| To | Keys and mouse | Touch |
+| --- | --- | --- |
+| Walk | `W A S D`, or click the ground | Drag the round pad, or tap the ground |
+| Run | Hold `Shift` | Push the pad to its edge |
+| Look around | Drag, or left and right arrows | Drag the view |
+| Use what is in front of you | `E`, or click it | Tap it |
+| Hunt, chop, gather, dig, eat, drink, talk, sleep | `1` to `9`, or the buttons | The buttons |
+| Stop what you are doing | `X` | **Stop** |
+
+The quick buttons say what they would act on. Hunt leaves wolves and bears alone unless you click one yourself. Walking runs in real time whatever speed the world is set to, and you cannot walk away in the middle of a talk. The view on foot needs WebGL 2; without it you stay on the map.
+
 - **Talk.** Pick a person, type your own words if you like, and choose what you want from them. Claude and local models read what you wrote and answer it. The fallback rules only see what kind of talk it was. When someone speaks to you, a card appears over the map and time slows while you answer.
 - **Lead.** Ask people to stand behind you. When about a third of the grown people follow you, and at least three, they treat you as leader. You can call gatherings, propose laws and councils, and ask people to do work.
 - **Move society on.** Try ideas, build, teach and trade. Discoveries spread the way everyone else's do.

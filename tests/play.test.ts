@@ -4,7 +4,8 @@ import { DAY } from '../engine/constants';
 import type { ThinkRequest } from '../engine/mind';
 import { buildOptions } from '../engine/options';
 import { adults, isAdult } from '../engine/people';
-import { reachable } from '../engine/terrain';
+import { PACE } from '../engine/stride';
+import { reachable, T, terrainAt } from '../engine/terrain';
 import { Sim } from '../engine/sim';
 import { recognise } from '../engine/society';
 import type { Agent } from '../engine/types';
@@ -58,3 +59,24 @@ it('plays over the real connection, and hands over when the page closes', async 
   say({ do: 'take', id }); await wait(() => last()?.id === id); await wait(() => last().choices.length > 5); const pick = last().choices.find((c: any) => c.group === 'work' || c.group === 'body'); say({ do: 'act', id: pick.id }); await wait(() => !last().idle); expect(s.host.sim.manual(id)).toBe(true); say({ do: 'act' }); say({ do: 'answer', key: 'x' }); await wait(() => got.some(m => m.op === 'notice' && /understand/.test(m.text)));
   ws.close(); await wait(() => s.host.w.player?.away === true); expect(s.host.sim.manual(id)).toBe(false);
 }, 20_000);
+
+describe('Walking and working by hand', () => {
+  const steer = (sim: Sim, x: number, y: number, seconds: number, run = false) => { for (let i = 0; i < seconds * 10; i++) { sim.walk(x, y, run, 0.1); sim.tick(); } sim.walk(0, 0, false, 0.1); }; const open = (sim: Sim, a: Agent) => { for (let y = 20; y < 80; y++) for (let x = 20; x < 100; x++) { let ok = true; for (let i = -1; i < 9 && ok; i++) for (let j = -1; j < 2; j++) if (!reachable(sim.w, x + i, y + j) || terrainAt(sim.w, x + i, y + j) !== T.GRASS) { ok = false; break; } if (ok) { a.x = x + 0.5; a.y = y + 0.5; a.path = []; return; } } throw new Error('no open ground'); };
+  it('goes where it is steered, faster when running, and stops when the key is let go', () => {
+    const { sim, me } = world(); sim.play(me.id); open(sim, me); const x = me.x, y = me.y, n = me.decisions.length; steer(sim, 1, 0, 1); const slow = me.x - x; expect(slow).toBeCloseTo(PACE, 0); expect(me.y).toBeCloseTo(y, 1); expect(me.facing).toBe(1); const at = me.x; for (let i = 0; i < 10; i++) sim.tick(); expect(me.x).toBeCloseTo(at, 1); me.x = x; steer(sim, 1, 0, 1, true); expect(me.x - x).toBeGreaterThan(slow * 1.4); expect(me.decisions.length).toBe(n);
+  });
+  it('never walks into water too deep, cliffs or off the map, whatever way it is pushed', () => {
+    const { sim, w, me } = world(); sim.play(me.id); for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; for (let i = 0; i < 90; i++) { sim.walk(Math.cos(a), Math.sin(a), false, 0.25); expect(reachable(w, me.x, me.y)).toBe(true); } }
+  });
+  it('drops what it was doing to walk, but cannot walk out of a talk or while on autopilot', () => {
+    const { sim, w, me, others, go } = world(); sim.play(me.id); const tree = Object.values(w.nodes).find(n => n.kind === 'tree' && reachable(w, n.x, n.y))!; expect(playDo(sim, { do: 'use', kind: 'node', id: tree.id })).toBeNull(); expect(me.plan).not.toBeNull(); expect(sim.walk(1, 0, false, 0.1)).toBe(true); expect(me.plan).toBeNull(); sim.walk(0, 0, false, 0);
+    beside(me, others[0]); others[0].plan = null; const c = view(sim).choices.find(c => c.who === others[0].id && c.id.startsWith('chat_'))!; playDo(sim, { do: 'act', id: c.id }); go(60, () => me.convo != null); expect(me.convo).not.toBeNull(); const x = me.x; expect(sim.walk(1, 0, false, 0.5)).toBe(false); expect(me.x).toBe(x); sim.autopilot(true); expect(sim.walk(1, 0, false, 0.5)).toBe(false);
+  });
+  it('cuts down the very tree that was chosen and carries the wood', () => {
+    const { sim, w, me, go } = world(); sim.play(me.id); me.inv = {}; const tree = Object.values(w.nodes).filter(n => n.kind === 'tree' && n.amount <= 6 && reachable(w, n.x, n.y)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[2]; me.x = tree.x + 0.5; me.y = tree.y; if (!reachable(w, me.x, me.y)) { me.x = tree.x; } expect(playDo(sim, { do: 'use', kind: 'node', id: tree.id })).toBeNull(); go(400, () => !w.nodes[tree.id]); expect(w.nodes[tree.id]).toBeUndefined(); expect(me.inv.wood ?? 0).toBeGreaterThan(3);
+  });
+  it('hunts the animal that was chosen, and says why when something cannot be used', () => {
+    const { sim, w, me } = world(); sim.play(me.id); const b = Object.values(w.animals).find(x => x.kind === 'rabbit' || x.kind === 'deer')!; expect(playDo(sim, { do: 'use', kind: 'animal', id: b.id })).toBeNull(); expect(me.plan?.target).toBe(b.id); b.owner = me.id; expect(playDo(sim, { do: 'use', kind: 'animal', id: b.id })?.bad).toBe(true); expect(playDo(sim, { do: 'use', kind: 'node', id: 999_999 })?.bad).toBe(true);
+    const n = Object.values(w.nodes).find(x => x.kind === 'berry')!; me.inv = { stone: 60 }; expect(playDo(sim, { do: 'use', kind: 'node', id: n.id })?.text).toMatch(/hands are full/); expect(view(sim).load).toBe(1); expect(playDo(sim, { do: 'drop', item: 'stone' })?.bad).toBeFalsy(); expect(me.inv.stone ?? 0).toBe(0); expect(playDo(sim, { do: 'use', kind: 'node', id: n.id })).toBeNull(); expect(playDo(sim, { do: 'drop', item: '__proto__' })?.bad).toBe(true);
+  });
+});

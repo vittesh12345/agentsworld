@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { PlayChoice, PlayMe } from '../../engine/protocol';
 import { game, useGame } from '../game';
 import { Bar, Btn, cap, Face } from './bits';
-import { Things } from './Inspect';
+import { ITEMS } from '../../engine/constants';
+import type { ItemId } from '../../engine/types';
 
 type Pick = (r: number, then: (x: number, y: number) => void, hint: string) => void;
 const NEEDS = [['food', 'Food'], ['water', 'Water'], ['rest', 'Rest'], ['warmth', 'Warmth'], ['social', 'Company']] as const;
@@ -26,7 +27,7 @@ function Seat({ m, pick }: { m: PlayMe; pick: Pick }) {
   return <>
     <header className="head"><Face id={m.id} s={62} /><div><h2>{m.name}</h2><p>{m.leads ? 'You lead the people.' : `${m.followers.length} of ${m.needed} followers needed to lead.`}</p><p className="doing">{m.idle ? 'Waiting for you' : cap(m.doing)}</p></div></header>
     <div className="row"><Btn label={m.auto ? 'Choose for yourself again' : `Let ${m.name} think for themself`} on={m.auto} text={m.auto ? 'Autopilot is on' : 'Autopilot'} onClick={() => g.play({ do: 'auto', v: !m.auto })} /><Btn icon="target" label="Follow yourself on the map" text="Find me" onClick={() => g.set({ follow: { kind: 'agent', id: m.id }, director: false })} /><Btn label={`Stop playing ${m.name}`} text="Stop playing" onClick={() => g.play({ do: 'stop' })} /></div>
-    {g.settings.paused && <p className="warn">The world is paused. Press play to carry on.</p>}{m.alarm.length > 0 && <p className="warn">You are {m.alarm.join(' and ')}.</p>}
+    {!m.auto && <p className="quiet">{matchMedia('(pointer: coarse)').matches ? 'Drag the round pad to walk. Drag the view to look around. Tap a tree, animal or person to use it.' : 'Walk with W A S D, hold Shift to run, drag to look around. E uses what is in front of you, 1 to 9 are the quick buttons, X stops, V changes the view.'}</p>}{g.settings.paused && <p className="warn">The world is paused. Press play to carry on.</p>}{m.alarm.length > 0 && <p className="warn">You are {m.alarm.join(' and ')}.</p>}
     <section><Bar label="Health" v={m.health} />{NEEDS.map(([k, n]) => <Bar key={k} label={n} v={m.needs[k]} />)}</section>
     {m.last && <p className="quiet">Last: {m.last.text}. {m.last.how}</p>}{m.promises.map(p => <p key={p} className="quiet">{p}.</p>)}
     {m.auto ? <p>{m.name} is choosing for themself. Turn autopilot off to choose again.</p> : m.ask ? <p>Someone is waiting for your answer.</p> : m.busy ? <p>You are talking. Wait for their answer.</p> : <>
@@ -37,7 +38,7 @@ function Seat({ m, pick }: { m: PlayMe; pick: Pick }) {
     </>}
     <section><h3>What autopilot aims for</h3><div className="row"><input id="wish" value={wish} maxLength={200} onChange={e => setWish(e.target.value)} onKeyDown={e => e.key === 'Enter' && g.play({ do: 'wish', text: wish })} placeholder="Become leader and build a village" aria-label="What autopilot aims for" /><Btn label="Save this aim" text="Save" disabled={wish.trim() === m.wish} onClick={() => g.play({ do: 'wish', text: wish })} /></div><p className="quiet">Claude and local models read this when they choose for you. The simple fallback rules cannot.</p></section>
     <section><h3>Whom you follow</h3><select id="follows" value={m.follows ?? ''} onChange={e => g.play({ do: 'follow', id: e.target.value ? +e.target.value : null })} aria-label="Whom you follow as leader"><option value="">No one</option><option value={m.id}>Yourself</option>{grown.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{m.followers.length > 0 && <p>Your followers: {m.followers.map(i => g.name(i)).join(', ')}.</p>}</section>
-    <section><h3>Carrying</h3><Things inv={m.inv} /></section>
+    <section><h3>Carrying</h3><p className="quiet">{m.load > 0.97 ? 'Your hands are full.' : `${Math.round(m.load * 100)}% of what you can carry.`}</p><ul className="acts">{Object.entries(m.inv).filter(([, n]) => (n ?? 0) >= 0.5).sort((a, b) => b[1]! - a[1]!).map(([k, n]) => <li key={k} className="bag"><span><b>{Math.round(n!)}</b> {ITEMS[k as ItemId].name}</span><Btn label={`Put down the ${ITEMS[k as ItemId].name}`} text="Put down" onClick={() => g.play({ do: 'drop', item: k })} /></li>)}</ul></section>
   </>;
 }
 const Act = ({ c }: { c: PlayChoice }) => <li><button type="button" onClick={() => game.play({ do: 'act', id: c.id })}><span>{c.label}</span>{(c.hint || c.risky) && <small>{[c.hint, c.risky ? 'dangerous' : ''].filter(Boolean).join(', ')}</small>}</button></li>;
