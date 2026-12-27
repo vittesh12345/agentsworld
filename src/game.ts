@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { ClientMsg, Detail, Frame, FrameAgent, FrameAnimal, Person, SaveInfo, ServerMsg, Settings, Society } from '../engine/protocol';
+import type { ClientMsg, Detail, Frame, FrameAgent, FrameAnimal, Person, PlayMe, PlayMsg, SaveInfo, ServerMsg, Settings, Society } from '../engine/protocol';
 import { makeTerrain } from '../engine/terrain';
 import type { Building, Id, ResourceNode, WorldEvent } from '../engine/types';
 
@@ -20,6 +20,7 @@ class Game {
   link: 'connecting' | 'open' | 'lost' = 'connecting';
   terrain: ReturnType<typeof makeTerrain> | null = null; seed = 0; worldKey = 0;
   nodes = new Map<Id, ResourceNode>(); frame: Frame | null = null; soc: Society | null = null; people = new Map<Id, Person>(); events: WorldEvent[] = [];
+  /** the person the player lives as */ me: PlayMe | null = null; /** opens the You panel, perhaps with someone to talk to */ youAt = 0; youWho: Id | null = null;
   detail: Detail | null = null; minds: MindStatus | null = null; settings: Settings = { mode: 'auto', waitForMinds: true, mix: true, speed: 1, paused: false }; faults: { t: number; what: string }[] = []; saves: SaveInfo[] = [];
   notices: { id: number; text: string; bad?: boolean }[] = [];
   overlay: Overlay = 'none'; follow: Follow = null; select: Selection = null; reveal = false; director = false; focus: { x: number; y: number; zoom?: number; at: number } | null = null; caption: { text: string; at: number } | null = null;
@@ -47,6 +48,8 @@ class Game {
     ws.onmessage = e => this.take(JSON.parse(e.data) as ServerMsg);
     ws.onclose = () => { if (this.ws !== ws) return; this.link = 'lost'; this.touch(); setTimeout(() => this.connect(), this.retry = Math.min(6000, this.retry * 1.6)); };
   }
+  play(p: PlayMsg) { this.send({ op: 'play', p }); }
+  openYou(who: Id | null = null) { this.youAt = Date.now(); this.youWho = who; this.touch(); }
   send(m: ClientMsg) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   notice(text: string, bad?: boolean) { const id = this.n++; this.notices = [...this.notices.slice(-2), { id, text, bad }]; setTimeout(() => { this.notices = this.notices.filter(x => x.id !== id); this.touch(); }, bad ? 8000 : 5000); this.touch(); }
 
@@ -66,6 +69,7 @@ class Game {
       }
       case 'society': this.soc = m; this.people = new Map(m.people.map(p => [p.id, p])); break;
       case 'detail': if (this.select?.kind === 'agent' && this.select.id === m.id && (m.dead || m.revealed === this.reveal)) this.detail = m; break;
+      case 'play': { const was = this.me; this.me = m.me; if (m.me && was?.id !== m.me.id) { this.follow = { kind: 'agent', id: m.me.id }; this.director = false; this.replay = null; const a = this.frame?.agents.find(x => x.i === m.me!.id); if (a) this.focus = { x: a.x, y: a.y, zoom: 38, at: performance.now() }; } break; }
       case 'nodes': for (const n of m.set) this.nodes.set(n.id, n); for (const i of m.del) this.nodes.delete(i); return;
       case 'events': this.events = [...this.events, ...m.events].slice(-400); for (const e of m.events) if (e.weight >= 5) this.pendingClips.push({ id: e.id, until: performance.now() + 6000 }); break;
       case 'status': this.minds = m.minds as MindStatus; this.settings = m.settings; this.faults = m.faults; break;

@@ -23,17 +23,47 @@ export class Sim {
 
   tick() {
     const w = this.w; w.tick++; animalsTick(w);
-    for (const k in w.agents) { const a = w.agents[k]; if (a) this.agentTick(a); }
+    for (const k in w.agents) { const a = w.agents[k]; if (a) this.agentTick(a); } this.sweep(); if (w.player) this.hush();
     for (const k in w.convos) this.convoTick(+k); this.assemblyTick(); if (w.tick % Math.round(HOUR) === 0) this.hour(); if (w.tick % DAY === 0) this.day(); if (w.tick % 97 === 0) this.audit();
   }
-  influence(i: Influence) { return influence(this.w, i); }
+  influence(i: Influence) { const t = influence(this.w, i); this.sweep(); return t; }
+  /** No one keeps thinking after they are gone. */
+  private sweep() { for (const [k, q] of this.pending) if (!this.w.agents[q.agent]) this.cancel(k); }
+
+  // ───────── the player, living as one of the people ─────────
+  /** Is the player choosing for this person right now? */
+  manual(id: Id): boolean { const p = this.w.player; return !!p && p.id === id && !p.auto && !p.away; }
+  /** Questions put to the player wait for the player. Reflexes do not. */
+  held(q: ThinkRequest) { return q.type !== 'act' && this.manual(q.agent); }
+  private seat(change: () => void) {
+    const mine = () => [...this.pending.values()].filter(q => this.held(q)); const before = new Set(mine()); change(); const now = new Set(mine());
+    for (const q of now) if (!before.has(q)) { this.onCancel(q.key); q.at = this.w.tick; } for (const q of before) if (!now.has(q) && this.pending.has(q.key)) this.onThink(q); const p = this.w.player, a = p && this.w.agents[p.id]; if (a && this.manual(a.id)) this.unponder(a); else if (a) a.nextThink = Math.min(a.nextThink, this.w.tick + 2);
+  }
+  play(id: Id): string | null { const w = this.w, a = w.agents[id]; if (!a) return 'That person is gone.'; if (a.age < ADULT) return `${a.name} is still a child. Choose someone grown.`; this.seat(() => { w.player = { id, auto: false, away: false, wish: w.player?.id === id ? w.player.wish : '', last: w.tick, alarm: -1e9 }; }); return null; }
+  leave() { this.seat(() => { delete this.w.player; }); }
+  autopilot(v: boolean) { this.seat(() => { if (this.w.player) { this.w.player.auto = v; this.w.player.last = this.w.tick; } }); }
+  away(v: boolean) { if (this.w.player && this.w.player.away !== v) this.seat(() => { this.w.player!.away = v; this.w.player!.last = this.w.tick; }); }
+  /** Drop whatever they were doing. */
+  halt(): string | null { const w = this.w, p = w.player, a = p && w.agents[p.id]; if (!a || !this.manual(a.id)) return 'You are not choosing for anyone right now.'; if (a.convo != null) return 'Finish the talk first.'; this.unponder(a); a.plan = null; a.path = []; a.carrying = null; a.act = 'idle'; if (w.assembly && a.assembly === w.assembly.id) w.assembly.attendees = w.assembly.attendees.filter(i => i !== a.id); a.assembly = null; p!.last = w.tick; return null; }
+  /** The player chose something to do. It is held to the same rules as anyone’s choice. */
+  command(o: Option, r: MindReply): string | null { const w = this.w, a = w.player && w.agents[w.player.id]; if (!a) return 'You are not playing anyone.'; if (!stillPossible(w, a, o)) return 'That is no longer possible.'; const no = this.halt(); if (no) return no; this.decisions++; this.start(a, o, r, { source: 'you' }, 'you chose it', [o]); return null; }
+  /** Simple rules, not a mind: keep an unattended body alive. */
+  private reflex(a: Agent) {
+    const w = this.w, n = a.needs; if (w.tick - w.player!.last < 60) return; const need = n.water < 25 ? 'water' : n.food < 28 ? 'food' : n.rest < 15 ? 'rest' : null; if (!need) return;
+    const o = buildOptions(w, a).filter(q => need === 'water' ? q.id === 'drink' : need === 'rest' ? q.kind === 'sleep' : /^(eat|eat_store)$/.test(q.kind) || /^gather_(berries|roots|grain)$/.test(q.id)).sort((x, y) => x.hours - y.hours)[0]; if (!o) { if (n[need] < 9) this.decide(a, true); return; }
+    const low = { water: 'thirsty', food: 'hungry', rest: 'exhausted' }[need]; this.start(a, o, { reasoning: `I was ${low}, and no one had told me what to do.`, considered: [], choice: o.id, intention: o.label[0].toLowerCase() + o.label.slice(1), speech: null, sincere: true, plan: [], then: [], beliefs: [], goals: [], relations: [], memories: [], confidence: 0.6, emotion: low }, { source: 'fallback', note: 'a simple reflex: you had not chosen anything' }, `${a.name} was ${low}, and you had not chosen anything`, [o]);
+  }
+  /** Say nothing for long enough and the other person takes it as an answer. */
+  private hush() { const w = this.w; for (const [k, q] of this.pending) if (this.held(q) && w.tick - q.at > (w.tick - w.player!.last > 900 ? 40 : 300)) { const id = ['evade', 'accept_answer', 'abstain'].find(i => q.options.some(o => o.id === i)) ?? q.options[0].id; this.apply(k, { reasoning: 'I let the moment pass.', considered: [], choice: id, intention: 'say nothing', speech: '…', sincere: true, plan: [], then: [], beliefs: [], goals: [], relations: [], memories: [], confidence: 0.3, emotion: 'quiet' }, { source: 'you', note: 'no answer came in time' }); } }
 
   // ───────── thinking ─────────
-  private ask(a: Agent, type: ThinkType, options: Option[], x: Partial<ThinkRequest>): ThinkRequest { const r: ThinkRequest = { key: this.key++, agent: a.id, type, options, weight: 2, reason: '', at: this.w.tick, category: 'routine', ...x }; this.pending.set(r.key, r); if (type === 'act') { a.pondering = true; a.ponderKey = r.key; } this.onThink(r); return r; }
+  private ask(a: Agent, type: ThinkType, options: Option[], x: Partial<ThinkRequest>): ThinkRequest { const r: ThinkRequest = { key: this.key++, agent: a.id, type, options, weight: 2, reason: '', at: this.w.tick, category: 'routine', ...x }; this.pending.set(r.key, r); if (type === 'act') { a.pondering = true; a.ponderKey = r.key; } if (!this.held(r)) this.onThink(r); return r; }
   cancel(key: number) { if (this.pending.delete(key)) this.onCancel(key); }
   private unponder(a: Agent) { if (a.ponderKey) this.cancel(a.ponderKey); a.pondering = false; a.ponderKey = 0; }
 
   private decide(a: Agent, urgent = false) {
+    if (this.manual(a.id) && !urgent) { // they wait for the player, but a body left alone still drinks, eats and sleeps
+      a.nextThink = this.w.tick + 8; this.reflex(a); return; }
     const w = this.w; let o = buildOptions(w, a); const n = a.needs;
     // a body on the edge of death narrows what the mind can consider
     if (n.food < 22 && o.some(q => /^gather_(berries|roots|grain)$/.test(q.id) && q.hours < 3)) o = o.filter(q => q.kind !== 'hunt' || q.tags.includes('danger')); // hungry people take what will not run away
@@ -79,13 +109,14 @@ export class Sim {
     for (const m of r.memories.slice(0, 2)) { const text = m.text.trim().slice(0, 240); if (text.length > 4) remember(w, a, { text, kind: 'reflection', about: living(w).filter(b => b.id !== a.id && text.includes(b.name)).map(b => b.id), emotion: clamp(m.emotion, -1, 1), importance: clamp(m.importance, 1, 8), source: 'thought' }); }
   }
   private reflect(a: Agent) {
-    const w = this.w; a.lastReflect = w.tick; if (!isAdult(a)) return; const mk = (id: string, label: string, target?: Id): Option => ({ id, kind: 'reflect', label, target, steps: [], fx: {}, risk: 0, moral: 0, hours: 0, tags: [], weight: 5 }); const others = adults(w).filter(b => b.id !== a.id && a.rel[b.id]).map(b => ({ b, s: regard(a, b.id) + (a.rel[b.id].respect + a.rel[b.id].fear * 0.5) / 100 + (a.supports === b.id ? 0.5 : 0) + (w.leader === b.id ? 0.4 : 0) + standing(w, b) / 12 })).sort((x, y) => y.s - x.s).slice(0, 5);
+    const w = this.w; a.lastReflect = w.tick; if (!isAdult(a) || this.manual(a.id)) return; const mk = (id: string, label: string, target?: Id): Option => ({ id, kind: 'reflect', label, target, steps: [], fx: {}, risk: 0, moral: 0, hours: 0, tags: [], weight: 5 }); const others = adults(w).filter(b => b.id !== a.id && a.rel[b.id]).map(b => ({ b, s: regard(a, b.id) + (a.rel[b.id].respect + a.rel[b.id].fear * 0.5) / 100 + (a.supports === b.id ? 0.5 : 0) + (w.leader === b.id ? 0.4 : 0) + standing(w, b) / 12 })).sort((x, y) => y.s - x.s).slice(0, 5);
     this.ask(a, 'reflect', [mk('follow_no_one', 'Look to no one as leader'), mk('follow_myself', 'Believe that I should lead', a.id), ...others.map(({ b }) => mk(`follow_${b.name.toLowerCase()}`, `Look to ${b.name} as leader`, b.id))], { weight: 5, category: 'reflection', reason: 'the day is over' }); }
 
   // ───────── one agent, one tick ─────────
   private agentTick(a: Agent) {
     const w = this.w; this.body(a); if (!w.agents[a.id]) return; if (a.bubble && w.tick > a.bubble.until) a.bubble = null; this.bite(a); if (a.convo != null) { a.act = 'talk'; return; }
-    if ((w.tick + a.id) % 4 === 0 && a.age > 5) { const foe = threatNear(w, a); if (foe && terrainAt(w, a.x, a.y) !== T.CAVE && !(a.home != null && a.act === 'sleep') && a.plan?.kind !== 'flee' && !(a.plan?.kind === 'hunt') && (a.exp.alarm?.v ?? 0) < w.tick) { a.exp.alarm = { n: 0, v: w.tick + 90 }; a.needs.safety = clamp(a.needs.safety - 18); this.unponder(a); a.plan = null; a.thinkReason = `a ${foe.kind} is close`; this.decide(a, true); return; } }
+    if ((w.tick + a.id) % 4 === 0 && a.age > 5) { const foe = threatNear(w, a); if (foe && terrainAt(w, a.x, a.y) !== T.CAVE && !(a.home != null && a.act === 'sleep') && a.plan?.kind !== 'flee' && !(a.plan?.kind === 'hunt') && (a.exp.alarm?.v ?? 0) < w.tick) {
+      if (this.manual(a.id)) { const p = w.player!; if (w.tick - p.alarm > 300) { p.alarm = w.tick; a.needs.safety = clamp(a.needs.safety - 18); if (a.plan) this.finish(a, `a ${foe.kind} came close`); return; } if (a.plan || a.pondering || w.tick - p.alarm < 35) { /* the player has a moment to choose; then their legs do */ } else { a.thinkReason = `a ${foe.kind} is close`; this.decide(a, true); return; } } else { a.exp.alarm = { n: 0, v: w.tick + 90 }; a.needs.safety = clamp(a.needs.safety - 18); this.unponder(a); a.plan = null; a.thinkReason = `a ${foe.kind} is close`; this.decide(a, true); return; } } }
     const p = a.plan; if (p) {
       if ((w.tick + a.id) % 20 === 0) { const n = a.needs; const crisis = n.water < 12 ? 'dying of thirst' : n.food < 11 ? 'starving' : null; if (crisis && !/eat|drink|gather:|hunt|flee|harvest|ask_food|steal|give|threaten/.test(p.kind) && !(p.kind === 'sleep' && n.rest < (a.health < 60 ? 6 : 22)) && (a.exp.crisis?.v ?? 0) < w.tick) { a.exp.crisis = { n: 0, v: w.tick + 220 }; this.finish(a, `I was ${crisis}`); a.thinkReason = crisis; a.nextThink = w.tick; return; } }
       const s = p.steps[p.at]; if (s?.act === 'talk' && s.t === 'work') { this.beginTalk(a); return; } if (s?.act === 'sleep' && s.t === 'work' && w.tick - a.lastReflect > DAY * 0.65 && a.needs.rest > 12) this.reflect(a);

@@ -76,7 +76,7 @@ export interface Goal { id: Id; kind: GoalKind; text: string; target?: Id; skill
 
 export type Topic =
   | 'chat' | 'gossip' | 'teach' | 'learn' | 'ask_food' | 'give' | 'trade' | 'hire' | 'ask_help' | 'court' | 'union'
-  | 'apologise' | 'confront' | 'threaten' | 'seek_support' | 'oppose_leader' | 'recruit_clan' | 'preach' | 'pitch' | 'warn' | 'share_map' | 'comfort' | 'forgive';
+  | 'apologise' | 'confront' | 'threaten' | 'seek_support' | 'oppose_leader' | 'recruit_clan' | 'preach' | 'pitch' | 'warn' | 'share_map' | 'comfort' | 'forgive' | 'task';
 
 export type Act =
   | 'gather' | 'hunt' | 'fish' | 'build' | 'deliver' | 'craft' | 'cook' | 'plant' | 'tend' | 'harvest' | 'tame' | 'milk' | 'slaughter'
@@ -97,8 +97,8 @@ export interface Plan {
   source: MindSource; target?: Id; opening?: string; sincere?: boolean; before: { needs: Needs; wealth: number }; notes: string[]; outcome?: string;
 }
 
-/** Who produced a decision. `fallback` is a local scoring system, not a language model, and is always labelled so. */
-export type MindSource = 'claude' | 'local' | 'fallback';
+/** Who produced a decision. `fallback` is a local scoring system, not a language model, and is always labelled so. `you` is the player, living as one of the people. */
+export type MindSource = 'claude' | 'local' | 'fallback' | 'you';
 /** Something the agent has decided to do later. It survives interruptions, sleep and saves. */
 export interface AgendaItem { kind: string; target?: Id; text: string; t: number; tries: number; why?: string; notBefore?: number; source?: MindSource; model?: string }
 
@@ -156,7 +156,7 @@ export interface Law { id: Id; kind: LawKind; text: string; proposer: Id | 'voic
 export interface ConvoLine { by: Id; text: string; t: number; source?: MindSource }
 export interface Convo {
   id: Id; a: Id; b: Id; topic: Topic; lines: ConvoLine[]; turn: number; nextAt: number; x: number; y: number; started: number;
-  args: { item?: ItemId; n?: number; tech?: TechId; give?: ItemId; giveN?: number; about?: Id; memory?: Id; building?: Id; idea?: string; lie?: boolean; text?: string; pay?: number };
+  args: { item?: ItemId; n?: number; tech?: TechId; give?: ItemId; giveN?: number; about?: Id; memory?: Id; building?: Id; idea?: string; lie?: boolean; text?: string; pay?: number; job?: string };
   stance: Stance | null; waiting: boolean; waitKey: number; opening?: string; sincereA: boolean; sincereB: boolean; phase?: 'reply' | 'close' | 'reply2' | 'end'; source?: MindSource; model?: string;
 }
 export type Stance = 'accept' | 'refuse' | 'counter' | 'evade' | 'hostile';
@@ -190,4 +190,6 @@ export interface World {
   era: string; settlement: string; discovered: Partial<Record<TechId, { by: Id; name: string; t: number }>>;
   prices: Partial<Record<ItemId, { v: number; n: number; t: number }>>; tradeCount: number; weather: { kind: 'clear' | 'rain' | 'snow' | 'storm' | 'drought'; until: number };
   popCap: number; counters: Record<string, number>;
+  /** The one person the player lives as. On autopilot, or while no page is open, that person thinks for themself again. */
+  player?: { id: Id; auto: boolean; away: boolean; wish: string; /** tick of the last thing the player did */ last: number; /** tick when danger last interrupted them */ alarm: number };
 }
