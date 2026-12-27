@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '../engine/constants';
 import { pack, unpack } from '../engine/save';
 import { Sim } from '../engine/sim';
+import { practice } from '../engine/exec';
+import { invite } from '../engine/society';
+import { createWorld } from '../engine/world';
 import { findStory } from '../scripts/demo';
 import { fallbackThink } from '../server/minds/fallbackMind';
 import { run } from './helpers';
@@ -32,4 +35,18 @@ describe('people', () => {
     expect(a.needs.water).toBeGreaterThan(90); expect(w.pools![0].left).toBeLessThan(4); expect(unpack(JSON.parse(JSON.stringify(pack(w, 'x', 0, 1)))).pools).toEqual(w.pools);
     expect(sim.influence({ kind: 'water' })).toMatch(/took it to heart/); expect(w.pools!.at(-1)!.left).toBe(20); expect(sim.influence({ kind: 'water', agent: 999999 })).toBe('That person is gone.'); expect(sim.faults).toEqual([]);
   }, 60_000);
+  it('learn faster when the world is set to', () => {
+    const skill = (n: number) => { const sim = new Sim(createWorld(7, 14)), a = Object.values(sim.w.agents).find(x => x.age >= 14)!; sim.w.learning = n; const b = a.skills.building; practice(sim.w, a, 'building', 1); return a.skills.building - b; };
+    expect(skill(3)).toBeCloseTo(skill(1) * 3, 5);
+  });
+  it('take in the people the player asks for, up to what the valley holds', () => {
+    const sim = run(7, DAY / 2), w = sim.w, before = new Set(Object.keys(w.agents)); expect(invite(w, 6)).toBe('6 people are walking in from the east.'); const came = Object.values(w.agents).filter(a => !before.has(String(a.id))); expect(came.length).toBe(6);
+    const q: any[] = []; sim.onThink = r => q.push(r); for (let i = 0; i < DAY; i++) { sim.tick(); for (const r of q.splice(0)) if (sim.pending.has(r.key)) sim.apply(r.key, fallbackThink(w, r), { source: 'fallback' }); }
+    for (const a of came) { expect(w.agents[a.id]).toBeTruthy(); expect(a.decisions.length).toBeGreaterThan(0); expect(a.household).not.toBeNull(); } expect(sim.faults).toEqual([]);
+    w.popCap = Object.keys(w.agents).length + 1; expect(invite(w, 5)).toMatch(/^1 person is walking in/); expect(invite(w, 5)).toMatch(/full/);
+  }, 60_000);
+  it('are healed by the Voice, and wonder about it', () => {
+    const sim = run(7, 50), w = sim.w, [a, b] = Object.values(w.agents); a.health = 12; a.lastHarm = 'a wolf'; b.ill = 500; expect(sim.influence({ kind: 'heal' })).toMatch(/well again/);
+    for (const x of Object.values(w.agents)) { expect(x.health).toBeGreaterThan(99); expect(x.ill).toBe(0); } expect(a.lastHarm).toBeUndefined(); expect(a.memories.at(-1)!.text).toContain('wounds closed'); expect(sim.influence({ kind: 'heal', agent: a.id })).toBe(`${a.name} is already well.`);
+  });
 });

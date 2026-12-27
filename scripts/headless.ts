@@ -1,4 +1,4 @@
-/** Runs the world with no browser and no model: `npm run sim -- --days 60 --seed 7 --people 14` */
+/** Runs the world with no browser and no model: `npm run sim -- --days 60 --seed 7 --people 14 --learning 3` */
 import { DAY } from '../engine/constants.ts';
 import { Sim } from '../engine/sim.ts';
 import { createWorld, dayOf } from '../engine/world.ts';
@@ -7,7 +7,7 @@ import { fallbackThink } from '../server/minds/fallbackMind.ts';
 
 const arg = (k: string, d: number) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const days = arg('days', 40), seed = arg('seed', 7), verbose = process.argv.includes('--events');
-const sim = new Sim(createWorld(seed, arg('people', 14))); const w = sim.w; const queue: Parameters<typeof sim.onThink>[0][] = []; sim.onThink = r => queue.push(r); let bad = 0; const kinds: Record<string, number> = {}; const fails: Record<string, number> = {}; const deaths: Record<string, number> = {};
+const sim = new Sim(createWorld(seed, arg('people', 14))); const w = sim.w; w.learning = arg('learning', 1); const queue: Parameters<typeof sim.onThink>[0][] = []; sim.onThink = r => queue.push(r); let bad = 0; const kinds: Record<string, number> = {}; const fails: Record<string, number> = {}; const deaths: Record<string, number> = {};
 const t0 = Date.now(); let seen = 0;
 for (let i = 0; i < days * DAY; i++) {
   sim.tick(); for (const q of queue.splice(0)) { if (!sim.pending.has(q.key)) continue; const r = fallbackThink(w, q); const e = sim.apply(q.key, r, { source: 'fallback' }); if (e) { bad++; console.log('INVALID', q.type, e); } else if (q.type === 'act') kinds[r.choice.replace(/_[a-z]+$/, '')] = (kinds[r.choice.replace(/_[a-z]+$/, '')] ?? 0) + 1; }

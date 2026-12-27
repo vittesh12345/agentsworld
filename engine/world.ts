@@ -38,6 +38,8 @@ export const yearOf = (t: number) => Math.floor(t / (DAY * SEASON_DAYS * 4)) + 1
 export const darkness = (t: number) => { const h = hourOf(t); return h < 4.5 || h > 21 ? 1 : h < 7 ? 1 - (h - 4.5) / 2.5 : h > 18.5 ? (h - 18.5) / 2.5 : 0; };
 export const isNight = (t: number) => darkness(t) > 0.55;
 
+/** How much faster than usual this world learns. */
+export const haste = (w: World) => w.learning ?? 1;
 export const count = (inv: Inventory, i: ItemId) => inv[i] ?? 0;
 export const add = (inv: Inventory, i: ItemId, n: number) => { const v = (inv[i] ?? 0) + n; if (v > 1e-6) inv[i] = Math.round(v * 100) / 100; else delete inv[i]; };
 export const has = (inv: Inventory, need: Inventory) => Object.entries(need).every(([k, n]) => (inv[k as ItemId] ?? 0) >= n!);

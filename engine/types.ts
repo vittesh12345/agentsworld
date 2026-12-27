@@ -184,7 +184,7 @@ export interface World {
   cave: { x: number; y: number }; center: { x: number; y: number };
   nodes: Record<Id, ResourceNode>; animals: Record<Id, Animal>; agents: Record<Id, Agent>; tombs: Tomb[]; buildings: Record<Id, Building>;
   households: Record<Id, Household>; clans: Record<Id, Clan>; institutions: Record<Id, Institution>; laws: Law[];
-  convos: Record<Id, Convo>; assembly: Assembly | null; zones: Zone[]; whispers: Whisper[]; pools?: Pool[];
+  convos: Record<Id, Convo>; assembly: Assembly | null; zones: Zone[]; whispers: Whisper[]; pools?: Pool[]; /** how many times faster than usual people learn, discover and build */ learning?: number;
   events: WorldEvent[]; stats: Stat[]; wear: Record<number, number>; roads: Record<number, 1>;
   leader: Id | null; leaderSince: number; leaderTitle: string; polity: Agenda; caveStock: Inventory; treasury: number;
   era: string; settlement: string; discovered: Partial<Record<TechId, { by: Id; name: string; t: number }>>;
