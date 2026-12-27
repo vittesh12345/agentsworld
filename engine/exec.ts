@@ -8,7 +8,7 @@ import { T, reachable, reindex, reindexBuildings, terrainAt } from './terrain';
 import type { Agent, Building, Convo, Id, Inventory, ItemId, Skill, Step, World } from './types';
 import { convene, crime, discover, establish, finishBuilding, foundClan, nameFor, onlookers, remove } from './society';
 import { hurt } from './nature';
-import { add, bestFood, capacity, clearSite, count, door, findSite, foodIn, has, isNight, mid, wealth, weightOf } from './world';
+import { add, bestFood, capacity, clearSite, count, door, findSite, foodIn, has, isNight, mid, nearestWater, wealth, weightOf } from './world';
 
 /** The body: carries out steps, one tick at a time. It never decides anything; it can only report success or failure. */
 export const practice = (a: Agent, s: Skill, k: number) => { a.skills[s] = clamp(a.skills[s] + k * (1.25 - a.skills[s] / 100) * (0.7 + a.traits.intelligence * 0.6) * (a.age < ADULT ? 1.3 : 1)); };
@@ -59,7 +59,7 @@ function perform(w: World, a: Agent, s: Step): 'done' | 'again' | string {
       b.mood = 'flee'; b.until = 0; const l = dist(a.x, a.y, b.x, b.y) || 1; b.tx = clamp(b.x + ((b.x - a.x) / l) * 5, 1, w.w - 2); b.ty = clamp(b.y + ((b.y - a.y) / l) * 5, 1, w.h - 2); return 'again';
     }
     case 'eat': { const f = bestFood(a.inv); if (!f) return a.needs.food > 30 ? 'done' : 'there was nothing to eat'; if (a.needs.food > 90) return 'done'; add(a.inv, f, -1); need(a, 'food', ITEMS[f].food!); if ((f === 'meat' || f === 'fish') && !a.knows.cooking && chance(w, 0.012)) a.ill = DAY * 0.8; return 'again'; }
-    case 'drink': need(a, 'water', 100); did(a, 'drink', 0.4); return 'done';
+    case 'drink': { const q = nearestWater(w, a); if (!q || q.d > 4) return 'the water had dried up'; const p = q.pool && w.pools!.find(o => o.id === q.pool); if (p && --p.left <= 0) w.pools = w.pools!.filter(o => o !== p); need(a, 'water', 100); did(a, 'drink', 0.4); return 'done'; }
     case 'sleep': return a.needs.rest > 97 && !isNight(w.tick) ? 'done' : 'again';
     case 'rest': case 'play': if (s.act === 'play') { need(a, 'purpose', 9); for (const b of living(w)) if (b.id !== a.id && b.age < ADULT && dist(a.x, a.y, b.x, b.y) < 5) { shift(a, b.id, { affection: 3, familiarity: 3 }); need(a, 'social', 6); } practice(a, pick(w, ['foraging', 'hunting', 'crafting', 'speaking'] as Skill[]), 0.3); } return 'done';
     case 'warm': if (s.kind === 'stoke') { const b = w.buildings[s.building!]; const n = Math.min(3, count(a.inv, 'wood')); if (n < 1) return 'I had no wood left'; add(a.inv, 'wood', -n); b.fuel += n * DAY * 0.55; need(a, 'warmth', 15); did(a, 'wood', 0.2); } return 'done';

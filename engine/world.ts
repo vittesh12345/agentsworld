@@ -55,8 +55,8 @@ export function nearestNode(w: World, a: Agent, kind: NodeKind, min = 1): Resour
   return best;
 }
 const shoreCache = new Map<number, Int32Array>();
-export function nearestWater(w: World, a: { x: number; y: number }): { x: number; y: number; d: number } | null {
-  let best: { x: number; y: number; d: number } | null = null;
+export function nearestWater(w: World, a: { x: number; y: number }): { x: number; y: number; d: number; pool?: number } | null {
+  let best: { x: number; y: number; d: number; pool?: number } | null = null; for (const p of w.pools ?? []) if (p.left > 0 && p.until > w.tick) { const d = dist(a.x, a.y, p.x, p.y) * 0.8; if (!best || d < best.d) best = { x: p.x, y: p.y, d, pool: p.id }; }
   for (const k in w.buildings) { const b = w.buildings[k]; if (b.kind === 'well' && b.done) { const d = dist(a.x, a.y, b.x, b.y) * 0.8; if (!best || d < best.d) best = { x: b.x + 0.5, y: b.y + 1.4, d }; } }
   let shore = shoreCache.get(w.seed);
   if (!shore) { const r = runtime(w), o: number[] = []; for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) { const i = y * MAP_W + x, t = r.terrain.type[i]; if (!r.reach[i] || t <= T.SHALLOW) continue; if ([i - 1, i + 1, i - MAP_W, i + MAP_W].some(j => r.terrain.type[j] <= T.SHALLOW)) o.push(i); } shore = Int32Array.from(o); shoreCache.set(w.seed, shore); }
