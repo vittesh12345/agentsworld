@@ -22,17 +22,21 @@ export class WorldHost {
   }
   get w() { return this.sim.w; }
   private adopt(w: World) { w.learning ??= 3; if (w.player) w.player.away = !this.watching; this.gateway.clear(); if (this.sim) { this.sim.onThink = () => {}; this.sim.onCancel = () => {}; } this.sim = new Sim(w); this.sim.onThink = r => this.gateway.submit(r); this.sim.onCancel = k => this.gateway.cancel(k); this.debt = 0; this.onReset(); }
+  private feet = { x: 0, y: 0, run: false, at: 0 };
+  /** The page repeats this while a key is held, so a lost connection never leaves someone walking. */
+  steer(x: number, y: number, run: boolean) { this.feet = { x, y, run, at: performance.now() }; }
   watch(v: boolean) { this.watching = v; this.sim.away(!v); }
   /** The world leaves the player time to think: a lot while someone waits for their answer, a little while they choose. */
   private courtesy(): number {
     const p = this.w.player, a = p && this.w.agents[p.id]; if (!p || !a || !this.sim.manual(a.id)) return 1; const s = Math.max(1, this.settings.speed); if ([...this.sim.pending.values()].some(q => this.sim.held(q))) return 0.15 / s;
-    if (a.plan || a.convo != null || a.pondering) return 1; return this.w.tick - p.last < 200 || this.w.tick - p.alarm < 40 ? 0.35 / s : 1;
+    if (this.w.tick - p.alarm < 40 && !a.plan) return 0.35 / s; if (this.sim.onFoot != null) return 1 / s; if (a.plan || a.convo != null || a.pondering) return 1; return this.w.tick - p.last < 200 ? 1 / s : 1;
   }
   start() { this.last = performance.now(); this.timer = setInterval(() => this.loop(), 33); this.beat = setInterval(() => { this.gateway.heartbeat(); if (Date.now() - this.lastSave > 60_000) this.autosave(); }, 1000); void this.gateway.probe(); }
   stop() { clearInterval(this.timer); clearInterval(this.beat); this.gateway.clear(); this.autosave(); }
 
   private loop() {
     const now = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; const stepping = this.stepUntil != null || this.untilDecision; if (this.settings.paused && !stepping) { this.pace = 0; return; }
+    const f = this.feet; if (now - f.at < 450) this.sim.walk(f.x, f.y, f.run, dt); else this.sim.onFoot = null;
     // when people are waiting on a slow model, time itself can slow so that they live by its answers
     let pace = 1; if (this.settings.waitForMinds && this.settings.mode !== 'fallback' && !stepping) { const awake = living(this.w).filter(a => isAdult(a) && a.act !== 'sleep'); const stuck = awake.filter(a => a.pondering || (a.convo != null && this.w.convos[a.convo]?.waiting)).length; pace = Math.max(0.12, 1 - (stuck / Math.max(1, awake.length)) * 1.7); } if (!stepping) pace = Math.min(pace, this.courtesy()); this.pace += (pace - this.pace) * 0.2;
     this.debt = Math.min(this.debt + dt * TICKS_PER_SECOND * (stepping ? 4 : this.settings.speed * this.pace), 400); const end = now + 24; while (this.debt >= 1 && performance.now() < end) { this.debt--; try { this.sim.tick(); } catch (e) { console.error('The world stumbled:', e); this.sim.faults.push({ t: this.w.tick, what: `error: ${(e as Error).message}` }); } if (this.stepUntil != null && this.w.tick >= this.stepUntil) { this.stepUntil = null; this.debt = 0; break; } if (this.settings.paused && this.stepUntil == null && !this.untilDecision) { this.debt = 0; break; } } if (this.debt > 60 && this.settings.speed > 1) this.debt = 60; if (this.untilDecision && Date.now() > this.stepDeadline) this.untilDecision = false;

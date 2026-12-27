@@ -2,7 +2,7 @@ import { ADULT, ANIMALS, BUILDINGS, DAY, GROWN, HOUR, ITEMS, MAP_H, MAP_W, NODE_
 import { canDiscover, compat, isAdult, kin, regard, rel } from './people';
 import { clamp, dist, rand } from './rng';
 import { T, reachable, runtime, sectorOf, terrainAt } from './terrain';
-import type { Agent, Animal, Building, BuildingKind, Convo, Id, InstitutionKind, ItemId, LawKind, Need, NodeKind, Skill, Step, TechId, Topic, World } from './types';
+import type { Agent, Animal, Building, BuildingKind, Convo, Id, InstitutionKind, ItemId, LawKind, Need, NodeKind, ResourceNode, Skill, Step, TechId, Topic, World } from './types';
 import { SKILLS } from './types';
 import { bestFood, capacity, caveRoom, count, darkness, door, findSite, fires, foodIn, has, haste, hourOf, isNight, mid, nearestBuilding, nearestNode, nearestWater, seasonOf, weightOf, wealth, worth } from './world';
 
@@ -30,8 +30,8 @@ export const law = (w: World, k: LawKind) => w.laws.find(l => l.active && l.kind
 export const inst = (w: World, k: InstitutionKind) => Object.values(w.institutions).find(i => i.kind === k);
 export const strength = (a: Agent) => (a.skills.fighting * 0.5 + a.traits.courage * 25 + a.appearance.build * 25 + (count(a.inv, 'spear') ? 18 : 0) + (count(a.inv, 'metaltools') ? 8 : 0)) * (a.health / 100) * (a.age < ADULT ? 0.35 : a.age > 55 ? 0.7 : 1);
 
-export function gatherSteps(w: World, a: Agent, kind: NodeKind, want: number): Step[] | null {
-  const n = nearestNode(w, a, kind, Math.min(want, 4)) ?? nearestNode(w, a, kind, 1); if (!n) return null; /* a place worth the walk first, a picked-over one only if nothing else is left */ const y = NODE_YIELD[kind]; const speed = kind === 'tree' && count(a.inv, 'axe') ? 1.7 : 1; const per = y.per * (1 + a.skills[y.skill] / 130) * (count(a.inv, 'metaltools') ? 1.35 : 1);
+export function gatherSteps(w: World, a: Agent, kind: NodeKind, want: number, at?: ResourceNode): Step[] | null {
+  const n = at ?? nearestNode(w, a, kind, Math.min(want, 4)) ?? nearestNode(w, a, kind, 1); if (!n) return null; /* a place worth the walk first, a picked-over one only if nothing else is left */ const y = NODE_YIELD[kind]; const speed = kind === 'tree' && count(a.inv, 'axe') ? 1.7 : 1; const per = y.per * (1 + a.skills[y.skill] / 130) * (count(a.inv, 'metaltools') ? 1.35 : 1);
   return [goto(n, 0.9), { t: 'work', act: kind === 'fishing' ? 'fish' : 'gather', node: n.id, item: y.item, ticks: Math.round(y.ticks / speed), reps: clamp(Math.ceil(want / per), 1, 9) }];
 }
 const SRC: Partial<Record<ItemId, NodeKind>> = { wood: 'tree', stone: 'rock', flint: 'flint', fiber: 'reed', clay: 'clay', ore: 'ore', herbs: 'herb', grain: 'wildgrain', berries: 'berry', roots: 'root', shell: 'shell', fish: 'fishing' };
