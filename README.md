@@ -110,7 +110,8 @@ Drag to move and scroll to zoom. Click a person or a building.
 - **Show**, under the small map, colours the valley by hunger, danger, groups, ownership, jobs, wealth, territory or influence.
 - **Director** cuts between the most interesting things by itself.
 - The film icon beside an event replays it.
-- **Voice** is your only power: whisper a priority, suggest a law, leave a gift, give water, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
+- **People** has a few helping hands at the top: bring in up to 20 more people at a time (the valley holds 60), heal everyone, and set how fast people learn and build. New worlds start on Fast, three times the usual rate. More people means more model calls.
+- **Voice** is how you speak to them: whisper a priority, suggest a law, leave a gift, give water, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
 
 Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, `+` and `-` zoom, `0` whole valley, `Esc` let go.
 

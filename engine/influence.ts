@@ -13,11 +13,16 @@ import { add, commons } from './worldx';
  */
 export type Influence =
   | { kind: 'priority'; focus: Agenda['focus'] } | { kind: 'explore'; x: number; y: number } | { kind: 'law'; law: LawKind; text?: string } | { kind: 'support'; agent: number }
-  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
+  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'heal'; agent?: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
 
 const LAWS: Record<LawKind, string> = { share_food: 'A share of every gathering goes to the common store.', no_theft: 'No one takes what another has gathered.', no_violence: 'No one raises a hand against another of us.', work_duty: 'Everyone who can work does a share of the common work.', tax: 'Each household gives a tenth to the common store.', protect_wilds: 'We leave enough beasts and trees to come back next year.', welcome_strangers: 'Those who come out of the east may sit at our fire.', custom: '' };
 export function influence(w: World, i: Influence): string {
   if (i.kind === 'clear_zone') { w.zones = w.zones.filter(z => z.id !== i.id); return 'The mark on the land faded.'; }
+  if (i.kind === 'heal') {
+    const all = i.agent != null ? [w.agents[i.agent]].filter(Boolean) : living(w); if (!all.length) return 'That person is gone.'; const hurt = all.filter(a => a.health < 99.5 || a.ill > 0); if (!hurt.length) return i.agent != null ? `${all[0].name} is already well.` : 'Everyone is already well.';
+    for (const a of hurt) { a.health = 100; a.ill = 0; delete a.lastHarm; remember(w, a, { text: 'My wounds closed and my sickness left me, all at once. I do not know why.', kind: 'omen', emotion: 0.8, importance: 7 }); believe(w, a, 'the_voice', null, 'Something out there wishes us well.', 0.8, 0.4); note(w, a, 'Was healed by something unseen', 'omen', true); }
+    const who = hurt.length === 1 ? hurt[0].name : `${hurt.length} people`; emit(w, 'voice', `${who} ${hurt.length === 1 ? 'was' : 'were'} healed by something unseen.`, hurt.map(a => a.id), hurt.length === 1 ? hurt[0] : w.center, 6); return `${who} ${hurt.length === 1 ? 'is' : 'are'} well again.`;
+  }
   let text = '', x = w.center.x, y = w.center.y; const v: Partial<Whisper> = {};
   switch (i.kind) {
     case 'priority': text = { food: 'Fill your stores. Hunger is coming.', shelter: 'Build. The sky will not be kind.', growth: 'Let there be children.', wealth: 'Make, trade, and prosper.', defense: 'Watch the dark. Something watches you.', learning: 'Look closer. There is more to know.', faith: 'Remember who gave you fire.', none: 'Rest.' }[i.focus]; v.focus = i.focus; break;

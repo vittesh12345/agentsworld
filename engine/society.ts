@@ -1,3 +1,4 @@
+import { haste } from './world';
 import { ADULT, BUILDINGS, DAY, HUES, TECHS } from './constants';
 import { believe, emit, note, recall, remember, say } from './memory';
 import { addGoal, adults, bondFamily, isAdult, joinHousehold, kin, living, makeAgent, makeHousehold, nameOf, regard, rel, shift } from './people';
@@ -15,7 +16,7 @@ export function discover(w: World, a: Agent, t: TechId, how: 'found' | 'taught' 
     for (const b of living(w)) if (b.id !== a.id && dist(a.x, a.y, b.x, b.y) < 7) { shift(b, a.id, { respect: 9 }); b.ideas[t] = (b.ideas[t] ?? 0) + 3; remember(w, b, { text: `${a.name} ${d.insight}.`, kind: 'discovery', about: [a.id], emotion: 0.5, importance: 6 }); }
   } else { remember(w, a, { text: how === 'taught' && from ? `${from.name} taught me ${d.name}.` : `I learned ${d.name} by watching${from ? ` ${from.name}` : ''}.`, kind: 'discovery', about: from ? [from.id] : [], emotion: 0.5, importance: 6 }); note(w, a, `Learned ${d.name}${from ? ` from ${from.name}` : ''}`, 'learning', true); if (from) shift(a, from.id, { respect: 8, affection: 4, trust: 3 }); if (how === 'taught') emit(w, 'learning', `${from?.name ?? 'Someone'} taught ${a.name} ${d.name}.`, [a.id, from?.id ?? a.id], a, 3); }
 }
-export function onlookers(w: World, a: Agent, t: TechId) { if (a.knows[t] == null) return; for (const b of living(w)) if (b.id !== a.id && b.knows[t] == null && b.age > 6 && b.act !== 'sleep' && Math.abs(b.x - a.x) < 5 && Math.abs(b.y - a.y) < 5 && TECHS[t].requires.every(r => b.knows[r] != null)) { b.ideas[t] = (b.ideas[t] ?? 0) + 0.5; if ((b.ideas[t] ?? 0) > 3 && chance(w, 0.02 + b.traits.intelligence * 0.05)) discover(w, b, t, 'watched', a); } }
+export function onlookers(w: World, a: Agent, t: TechId) { if (a.knows[t] == null) return; for (const b of living(w)) if (b.id !== a.id && b.knows[t] == null && b.age > 6 && b.act !== 'sleep' && Math.abs(b.x - a.x) < 5 && Math.abs(b.y - a.y) < 5 && TECHS[t].requires.every(r => b.knows[r] != null)) { b.ideas[t] = (b.ideas[t] ?? 0) + 0.5 * haste(w); if ((b.ideas[t] ?? 0) > 3 && chance(w, (0.02 + b.traits.intelligence * 0.05) * haste(w))) discover(w, b, t, 'watched', a); } }
 
 // ───────────────────────── birth, death, coming and going ─────────────────────────
 export function birth(w: World, m: Agent) {
@@ -38,9 +39,20 @@ export function remove(w: World, a: Agent, cause: string, gone = false) {
 }
 export function newcomers(w: World) {
   const n = living(w).length; if (n >= w.popCap) return; const foodPer = foodIn(commons(w, w.center)?.stock ?? w.caveStock) / Math.max(1, n); const pull = Object.values(w.buildings).filter(b => b.done && b.kind !== 'campfire').length * 0.012 + foodPer * 0.004 + (w.laws.some(l => l.active && l.kind === 'welcome_strangers') ? 0.08 : 0) + (n < 9 ? 0.16 : 0.01); if (!chance(w, clamp(pull, 0, 0.28))) return;
-  let y = 0; for (let k = 20; k < w.h - 4; k++) if (reachable(w, w.w - 3, k)) { y = k; if (chance(w, 0.06)) break; } if (!y) return; const size = chance(w, 0.45) ? 2 : 1; const g: Agent[] = []; for (let i = 0; i < size; i++) { const s = makeAgent(w, { age: int(w, 16, 38), sex: size === 2 ? (i ? 'm' : 'f') : undefined, x: w.w - 2.5, y: y + 0.5 }); s.backstory = `came out of the east${size === 2 ? ' with a companion' : ' alone'}, and ${s.backstory}`; for (const t of ['knapping', 'fire', ...(chance(w, 0.4) ? [pick(w, ['fishing', 'basketry', 'herbalism', 'hidework', 'spears'] as TechId[])] : [])] as TechId[]) s.knows[t] = w.tick; add(s.inv, 'berries', 6); add(s.inv, 'shell', int(w, 0, 6)); g.push(s); }
+  let y = 0; for (let k = 20; k < w.h - 4; k++) if (reachable(w, w.w - 3, k)) { y = k; if (chance(w, 0.06)) break; } if (!y) return; walkIn(w, chance(w, 0.45) ? 2 : 1, w.w - 2.5, y + 0.5);
+}
+/** One person or a couple, coming out of the east. */
+function walkIn(w: World, size: number, x: number, y: number): Agent[] {
+  const g: Agent[] = []; for (let i = 0; i < size; i++) { const s = makeAgent(w, { age: int(w, 16, 38), sex: size === 2 ? (i ? 'm' : 'f') : undefined, x, y }); s.backstory = `came out of the east${size === 2 ? ' with a companion' : ' alone'}, and ${s.backstory}`; for (const t of ['knapping', 'fire', ...(chance(w, 0.4) ? [pick(w, ['fishing', 'basketry', 'herbalism', 'hidework', 'spears'] as TechId[])] : [])] as TechId[]) s.knows[t] = w.tick; add(s.inv, 'berries', 6); add(s.inv, 'shell', int(w, 0, 6)); g.push(s); }
   if (g[1]) bondFamily(g[0], g[1], 'partner'); makeHousehold(w, g); for (const s of g) { for (let x = w.center.x; x < w.w; x += 6) s.known[Math.floor(w.center.y / 8) * 16 + Math.floor(x / 8)] = 1; s.plan = { optionId: 'arrive', kind: 'explore', intention: 'reach the smoke I saw', steps: [{ t: 'goto', x: w.center.x + range(w, -3, 3), y: w.center.y + 2, r: 4 }], at: 0, started: w.tick, source: 'fallback', before: { needs: { ...s.needs }, wealth: 0 }, notes: ['arrived from beyond the map'] }; note(w, s, 'Came to the settlement from far away', 'migration', true); for (const b of adults(w)) if (b.id !== s.id && !g.includes(b)) shift(b, s.id, { trust: (b.beliefs.find(q => q.topic === 'strangers')?.stance ?? 0) * 14, familiarity: 1 }); }
-  emit(w, 'migration', `${g.map(s => s.name).join(' and ')} came walking out of the east, following the smoke.`, g.map(s => s.id), g[0], 7);
+  emit(w, 'migration', `${g.map(s => s.name).join(' and ')} came walking out of the east, following the smoke.`, g.map(s => s.id), g[0], 7); return g;
+}
+/** People the player asked for. They appear a short walk away with some food, and settle in like any newcomer. */
+export function invite(w: World, n: number): string {
+  const room = Math.max(0, w.popCap - living(w).length), want = Math.min(Math.max(1, Math.floor(n)), 20, room); if (!want) return `The valley is full. It can hold ${w.popCap} people.`;
+  const at: { x: number; y: number }[] = []; for (let r = 24; r >= 6 && at.length < want; r -= 3) for (let k = -6; k <= 6 && at.length < want; k++) { const x = Math.floor(w.center.x + Math.cos(k * 0.2) * r) + 0.5, y = Math.floor(w.center.y + Math.sin(k * 0.2) * r) + 0.5; if (reachable(w, x, y)) at.push({ x, y }); } if (!at.length) return 'There is no way in from the east.';
+  let came = 0; for (let i = 0; came < want; i++) { const p = at[i % at.length], g = walkIn(w, want - came > 1 && chance(w, 0.45) ? 2 : 1, p.x, p.y); came += g.length; for (const s of g) { add(s.inv, 'roots', 4); s.needs.food = Math.max(s.needs.food, 70); s.needs.water = Math.max(s.needs.water, 75); } }
+  return `${came} ${came === 1 ? 'person is' : 'people are'} walking in from the east.${came < Math.floor(n) ? ` The valley can hold ${w.popCap}.` : ''}`;
 }
 export function unite(w: World, a: Agent, b: Agent) {
   a.partner = b.id; b.partner = a.id; for (const [p, q] of [[a, b], [b, a]] as const) { rel(p, q.id).bond = 'partner'; shift(p, q.id, { affection: 24, trust: 20, romance: 25 }); p.needs.belonging = clamp(p.needs.belonging + 28); remember(w, p, { text: `${q.name} and I chose each other.`, kind: 'joy', about: [q.id], emotion: 1, importance: 9 }); note(w, p, `Joined lives with ${q.name}`, 'union', true); for (const g of p.goals) if (g.kind === 'partner' && g.status === 'active') { g.status = 'done'; g.progress = 1; } if (chance(w, 0.6)) addGoal(w, p, 'children', 0.4 + p.traits.empathy * 0.4); if (p.home == null) addGoal(w, p, 'home', 0.75); }

@@ -4,7 +4,7 @@ import { clamp, dist, rand } from './rng';
 import { T, reachable, runtime, sectorOf, terrainAt } from './terrain';
 import type { Agent, Animal, Building, BuildingKind, Convo, Id, InstitutionKind, ItemId, LawKind, Need, NodeKind, Skill, Step, TechId, Topic, World } from './types';
 import { SKILLS } from './types';
-import { bestFood, capacity, caveRoom, count, darkness, door, findSite, fires, foodIn, has, hourOf, isNight, mid, nearestBuilding, nearestNode, nearestWater, seasonOf, weightOf, wealth, worth } from './world';
+import { bestFood, capacity, caveRoom, count, darkness, door, findSite, fires, foodIn, has, haste, hourOf, isNight, mid, nearestBuilding, nearestNode, nearestWater, seasonOf, weightOf, wealth, worth } from './world';
 
 /**
  * An option is something this agent could physically do right now, given what they know, own, and can see.
@@ -106,7 +106,7 @@ export function buildOptions(w: World, a: Agent): Option[] {
     // surplus
     const spare = foodIn(a.inv); if (spare > 45) { if (h) put({ id: 'store_at_home', kind: 'store', label: 'Put food away at home', target: h.id, steps: [goto(door(h)), { t: 'work', act: 'store', building: h.id, ticks: 8 }], fx: { kin: 18, wealth: 5, purpose: 5 } }); put({ id: 'share_with_everyone', kind: 'share', label: `Bring food to the shared pile at ${store ? 'the storehouse' : 'the cave'}`, steps: [goto(cAt, 1.6), { t: 'work', act: 'store', building: store?.id, ticks: 8 }], fx: { community: 22, status: 7, belonging: 12, wealth: -spare * 0.05 }, tags: ['sharing'] }); }
     // mind and horizon
-    const ideas = TECH_IDS.filter(t => canDiscover(a, t)).map(t => ({ t, p: ideaPull(a, t) })).filter(x => x.p > 0.045).sort((x, y) => y.p - x.p).slice(0, 2);
+    const ideas = TECH_IDS.filter(t => canDiscover(a, t)).map(t => ({ t, p: ideaPull(a, t) })).filter(x => x.p > 0.045 / haste(w)).sort((x, y) => y.p - x.p).slice(0, 2);
     if (!child || a.age > 10) for (const { t, p } of ideas) { const need = TECHS[t].uses ?? {}; const steps: Step[] = []; let ok = true; for (const k in need) if (count(a.inv, k as ItemId) < need[k as ItemId]!) { const g = SRC[k as ItemId] ? gatherSteps(w, a, SRC[k as ItemId]!, need[k as ItemId]!) : null; if (!g) { ok = false; break; } steps.push(...g); } if (!ok) continue; steps.push({ t: 'work', act: 'experiment', tech: t, ticks: 90 });
       put({ id: `tinker_${slug(HUNCH[t])}`, kind: 'experiment', label: `Follow a hunch: ${HUNCH[t]}`, steps, fx: { novelty: 20 + p * 24, purpose: 16, status: 7, shelter: t === 'shelter' && !h ? (100 - n.shelter) * 0.4 : 0, warmth: t === 'fire' ? (100 - n.warmth) * 0.35 + 6 : 0, food: ['fishing', 'farming', 'cooking', 'spears', 'storage'].includes(t) ? 9 + (100 - n.food) * 0.12 : 0, wealth: ['knapping', 'basketry', 'pottery', 'smelting'].includes(t) ? 9 : 0 }, weight: 6, tags: ['curious', `tech:${t}`] }); }
     const fr = frontier(w, a); if (fr && (!child || a.age > 11) && !isNight(w.tick)) put({ id: 'explore', kind: 'explore', label: `Go and see what lies to the ${compass(fr.x - w.center.x, fr.y - w.center.y)}`, steps: [goto(fr, 2), { t: 'work', act: 'scout', ticks: 24 }], fx: { novelty: 24, purpose: 9, status: 3 }, risk: 0.07, weight: 4, tags: ['curious', 'brave'] });
