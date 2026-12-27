@@ -7,6 +7,9 @@ export const HOUR = DAY / 24;
 export const SEASON_DAYS = 2;
 export const YEAR = DAY * SEASON_DAYS * 4;
 export const ADULT = 14;
+/** Love, children and killing are only for people this old. */
+export const GROWN = 18;
+
 export const MAP_W = 128;
 export const MAP_H = 96;
 export const SECTOR = 8;

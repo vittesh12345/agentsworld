@@ -1,7 +1,7 @@
 import { BUILDINGS, ITEMS, TECHS } from '../../engine/constants';
 import { nameOf, regard } from '../../engine/people';
 import { pick, rand } from '../../engine/rng';
-import type { Option } from '../../engine/options';
+import { JOBS_TO_ASK, type Option } from '../../engine/options';
 import type { Agent, Convo, Id, Stance, Topic, World } from '../../engine/types';
 
 /** Words for the fallback mind. These are written phrases coloured by temperament, not language-model output. */
@@ -39,6 +39,7 @@ export function opening(w: World, a: Agent, b: Agent, topic: Topic, x: Convo['ar
     case 'warn': return `Be careful, ${n}. ${mem?.text ?? 'There are wolves about.'}`;
     case 'share_map': return say(w, a, { any: [`I’ve walked further than anyone, ${n}. Let me tell you what’s out there.`, `There’s more beyond the river than you think, ${n}.`] });
     case 'comfort': return say(w, a, { any: [`I’m here, ${n}.`, `You don’t have to talk, ${n}. I’ll sit with you.`], blunt: [`It gets easier, ${n}. Not soon.`] });
+    case 'task': return say(w, a, { any: [`${n}, would you ${JOBS_TO_ASK[x.job ?? ''] ?? 'help me'} today? We all need it.`, `Will you ${JOBS_TO_ASK[x.job ?? ''] ?? 'help me'}, ${n}?`] });
     default: return `${n}.`;
   }
 }
@@ -64,6 +65,7 @@ export function answer(w: World, b: Agent, a: Agent, c: Convo, st: Stance): stri
     threaten: { accept: { any: ['Take it. Just go.'] }, refuse: { any: ['No.', 'Try it.'] }, evade: { any: ['Easy… easy. Let’s talk.'] }, hostile: { any: ['Come on, then!'] } },
     seek_support: { accept: { any: [`I’d follow you, ${n}.`, 'Someone should. Better you than most.'] }, refuse: { any: ['No one tells me how to live.', 'You? No.'] }, evade: { any: ['I’ll think on it.'], sly: ['You know I’ve always admired you.'] }, hostile: { any: ['You only want to be obeyed.'] } },
     oppose_leader: { accept: { any: ['I’ve thought the same.', 'Quietly, but yes. I agree.'] }, refuse: { any: ['I trust our leader.', 'Careful who hears you.'] }, evade: { any: ['Lower your voice.'] }, hostile: { any: ['I’ll be sure they hear what you said.'] } },
+    task: { accept: { any: [`All right, ${n}. I’ll do it.`, 'I can do that.'], blunt: ['Fine.'] }, refuse: { any: [`Not today, ${n}.`, 'I have my own work.'] }, evade: { any: ['We’ll see.', 'Maybe later.'] }, hostile: { any: ['Do it yourself.'] } },
     recruit_clan: { accept: { any: ['I’d be proud to.', 'Yes. I’m with you.'] }, refuse: { any: ['I stand on my own.'] }, evade: { any: ['Let me think.'] }, hostile: { any: ['With you lot? No.'] } },
     preach: { accept: { any: ['I’ve felt it too.', 'Tell me more.'] }, refuse: { any: ['It’s just weather.', 'I believe in what I can touch.'] }, evade: { any: ['Mm.'] }, hostile: { any: ['Don’t fill the children’s heads with that.'] } },
   };

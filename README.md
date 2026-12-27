@@ -117,6 +117,18 @@ Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, 
 
 The world saves itself every minute to `saves/autosave.json`. Named saves are in the **Saves** panel.
 
+## Living as one of them
+
+Open **You** to arrive under a name of your own, or press **Play as** on anyone aged 14 or over. You choose from the same kinds of actions as everyone else, under the same rules of the world. Only temperament stops hiding things from you: a gentle person can still pick a fight if you say so.
+
+- **Talk.** Pick a person, type your own words if you like, and choose what you want from them. Claude and local models read what you wrote and answer it. The fallback rules only see what kind of talk it was. When someone speaks to you, a card appears over the map and time slows while you answer.
+- **Lead.** Ask people to stand behind you. When about a third of the grown people follow you, and at least three, they treat you as leader. You can call gatherings, propose laws and councils, and ask people to do work.
+- **Move society on.** Try ideas, build, teach and trade. Discoveries spread the way everyone else's do.
+- **Fight or kill.** You can turn on any grown person. The people who see it remember, and it counts as a crime. You can also end a life from outside, with **Kill** on a person's panel. That asks first.
+- **Autopilot.** Your character thinks with the same kind of mind as the others, and with a model you can give it an aim. It also takes over whenever no page is open. If you leave the page open and do nothing, simple reflexes keep you fed, watered and rested.
+
+Your choices are labelled **You**, never as a model's. The others are not told that you are the player. If you die, you can become someone else.
+
 ## See it happen without a screen
 
 ```bash

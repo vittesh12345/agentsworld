@@ -1,8 +1,8 @@
-import { BUILDINGS, DAY, ITEMS, TECHS } from './constants';
+import { BUILDINGS, DAY, GROWN, ITEMS, TECHS } from './constants';
 import { believe, emit, note, remember, say } from './memory';
 import { isAdult, living, stance } from './people';
 import { chance, clamp, dist, pick, rand } from './rng';
-import { convene } from './society';
+import { convene, remove } from './society';
 import { T, reachable, runtime, terrainAt } from './terrain';
 import type { Agenda, Agent, BuildingKind, ItemId, LawKind, TechId, Whisper, World, Zone } from './types';
 import { add, commons } from './worldx';
@@ -13,7 +13,7 @@ import { add, commons } from './worldx';
  */
 export type Influence =
   | { kind: 'priority'; focus: Agenda['focus'] } | { kind: 'explore'; x: number; y: number } | { kind: 'law'; law: LawKind; text?: string } | { kind: 'support'; agent: number }
-  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'heal'; agent?: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
+  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'heal'; agent?: number } | { kind: 'kill'; agent: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
 
 const LAWS: Record<LawKind, string> = { share_food: 'A share of every gathering goes to the common store.', no_theft: 'No one takes what another has gathered.', no_violence: 'No one raises a hand against another of us.', work_duty: 'Everyone who can work does a share of the common work.', tax: 'Each household gives a tenth to the common store.', protect_wilds: 'We leave enough beasts and trees to come back next year.', welcome_strangers: 'Those who come out of the east may sit at our fire.', custom: '' };
 export function influence(w: World, i: Influence): string {
@@ -22,6 +22,10 @@ export function influence(w: World, i: Influence): string {
     const all = i.agent != null ? [w.agents[i.agent]].filter(Boolean) : living(w); if (!all.length) return 'That person is gone.'; const hurt = all.filter(a => a.health < 99.5 || a.ill > 0); if (!hurt.length) return i.agent != null ? `${all[0].name} is already well.` : 'Everyone is already well.';
     for (const a of hurt) { a.health = 100; a.ill = 0; delete a.lastHarm; remember(w, a, { text: 'My wounds closed and my sickness left me, all at once. I do not know why.', kind: 'omen', emotion: 0.8, importance: 7 }); believe(w, a, 'the_voice', null, 'Something out there wishes us well.', 0.8, 0.4); note(w, a, 'Was healed by something unseen', 'omen', true); }
     const who = hurt.length === 1 ? hurt[0].name : `${hurt.length} people`; emit(w, 'voice', `${who} ${hurt.length === 1 ? 'was' : 'were'} healed by something unseen.`, hurt.map(a => a.id), hurt.length === 1 ? hurt[0] : w.center, 6); return `${who} ${hurt.length === 1 ? 'is' : 'are'} well again.`;
+  }
+  if (i.kind === 'kill') {
+    const a = w.agents[i.agent]; if (!a) return 'That person is gone.'; if (a.age < GROWN) return 'Only grown people can be killed.'; const near = living(w).filter(b => b.id !== a.id && b.age > 6 && b.act !== 'sleep' && dist(a.x, a.y, b.x, b.y) < 12); remove(w, a, 'something unseen');
+    for (const b of near) { remember(w, b, { text: `${a.name} fell down dead in front of me. Nothing touched them.`, kind: 'omen', about: [a.id], emotion: -0.9, importance: 9 }); believe(w, b, 'the_voice', null, 'Something out there takes lives.', -0.8, 0.5); b.needs.safety = clamp(b.needs.safety - 30); } return `${a.name} is dead.${near.length ? ` ${near.length} ${near.length === 1 ? 'person' : 'people'} saw it happen.` : ''}`;
   }
   let text = '', x = w.center.x, y = w.center.y; const v: Partial<Whisper> = {};
   switch (i.kind) {
