@@ -1,4 +1,4 @@
-import { BUILDINGS, ITEMS, TECHS } from '../../engine/constants';
+import { TECHS, bName, iName } from '../../engine/constants';
 import { nameOf, regard } from '../../engine/people';
 import { pick, rand } from '../../engine/rng';
 import { JOBS_TO_ASK, type Option } from '../../engine/options';
@@ -14,7 +14,7 @@ const say = (w: World, a: Agent, b: Bank) => { const t = toneOf(a); const own = 
 const weatherTalk = (w: World) => w.weather.kind === 'rain' ? 'this rain' : w.weather.kind === 'snow' ? 'this snow' : w.weather.kind === 'drought' ? 'this dry sky' : w.weather.kind === 'storm' ? 'that thunder' : 'this fine day';
 
 export function opening(w: World, a: Agent, b: Agent, topic: Topic, x: Convo['args'], lie = false): string {
-  const n = b.name, about = x.about != null ? nameOf(w, x.about) : ''; const it = x.item ? ITEMS[x.item].name : '', gv = x.give ? ITEMS[x.give].name : ''; const site = x.building != null && w.buildings[x.building] ? BUILDINGS[w.buildings[x.building].kind].name : 'work'; const tech = x.tech ? TECHS[x.tech].name : '';
+  const n = b.name, about = x.about != null ? nameOf(w, x.about) : ''; const it = x.item ? iName(x.item, w.age) : '', gv = x.give ? iName(x.give, w.age) : ''; const site = x.building != null && w.buildings[x.building] ? bName(w.buildings[x.building].kind, w.age) : 'work'; const tech = x.tech ? TECHS[x.tech].name : '';
   const mem = x.memory != null ? a.memories.find(m => m.id === x.memory) : null; const worry = a.needs.food < 40 ? 'My belly keeps me awake.' : a.needs.shelter < 35 ? 'I am tired of sleeping on stone.' : a.needs.social < 40 ? 'It has been quiet lately.' : '';
   switch (topic) {
     case 'chat': return say(w, a, { any: [`How are you holding up, ${n}?`, `${n}. What do you make of ${weatherTalk(w)}?`, `Walk with me a moment, ${n}. ${worry}`.trim(), `I was just thinking of you, ${n}.`], blunt: [`${n}. You look terrible.`, `Still here, then, ${n}?`, `Say something worth hearing, ${n}.`], warm: [`There you are, ${n}. Sit with me.`, `You look tired, ${n}. Have you eaten?`, `I’m glad it’s you, ${n}.`], sly: [`${n}! I was hoping to run into you.`, `You hear things, ${n}. What have you heard?`], shy: [`Oh — ${n}. Hello.`, `${n}… may I sit here?`], grand: [`One day they’ll tell stories about us, ${n}.`, `Look at all this, ${n}. We could make something of it.`] });
@@ -32,7 +32,7 @@ export function opening(w: World, a: Agent, b: Agent, topic: Topic, x: Convo['ar
     case 'forgive': return say(w, a, { any: [`It’s done, ${n}. I’m not angry anymore.`, `I’m tired of hating you, ${n}. Let it go with me.`] });
     case 'confront': return say(w, a, { any: [`I know what you did, ${n}.`, `Look at me, ${n}. Did you think I’d forget?`], blunt: [`You’ve got some nerve standing there, ${n}.`], shy: [`What you did wasn’t right, ${n}. I had to say it.`] });
     case 'threaten': return say(w, a, { any: [`Hand over the food, ${n}. I won’t ask twice.`, `You can give it to me, ${n}, or I can take it.`] });
-    case 'seek_support': return say(w, a, { any: [`Someone has to decide things here, ${n}. Stand with me.`, `If I spoke for us all, ${n}, would you stand behind me?`], grand: [`I can lead us out of this cave, ${n}. But not alone.`], sly: [`I won’t forget who stood with me early, ${n}.`], warm: [`I only want everyone fed and safe, ${n}. Help me do it.`] });
+    case 'seek_support': return say(w, a, { any: [`Someone has to decide things here, ${n}. Stand with me.`, `If I spoke for us all, ${n}, would you stand behind me?`], grand: [`I can lead us to something better, ${n}. But not alone.`], sly: [`I won’t forget who stood with me early, ${n}.`], warm: [`I only want everyone fed and safe, ${n}. Help me do it.`] });
     case 'oppose_leader': return say(w, a, { any: [`Who made ${nameOf(w, w.leader)} our leader, ${n}? I didn’t.`, `${nameOf(w, w.leader)} eats while others work. You’ve seen it, ${n}.`], blunt: [`${nameOf(w, w.leader)} is a fool, ${n}, and we’re bigger fools for following.`] });
     case 'recruit_clan': return `${say(w, a, { any: ['You belong with us', 'We look after our own', 'Come under our name'] })}, ${n}. ${a.clan != null ? w.clans[a.clan]?.name : 'Us'}. Will you?`;
     case 'preach': return say(w, a, { any: [`Do you ever feel it watching, ${n}? ${a.faith != null ? w.institutions[a.faith]?.name : 'The sky'} has a name now.`, `When the storm came, ${n}, I understood. Let me tell you.`] });
@@ -46,7 +46,7 @@ export function opening(w: World, a: Agent, b: Agent, topic: Topic, x: Convo['ar
 const retell = (w: World, a: Agent, text: string) => { const s = text.replace(/\bme\b/g, 'me'); return /^I /.test(s) ? s : s; };
 
 export function answer(w: World, b: Agent, a: Agent, c: Convo, st: Stance): string {
-  const n = a.name, x = c.args, it = x.item ? ITEMS[x.item].name : 'that'; const like = regard(b, a.id) > 0.25;
+  const n = a.name, x = c.args, it = x.item ? iName(x.item, w.age) : 'that'; const like = regard(b, a.id) > 0.25;
   const B: Partial<Record<Topic, Partial<Record<Stance, Bank>>>> = {
     chat: { accept: { any: [`Better for seeing you, ${n}.`, `Tired. But the day was good.`, `The same as ever. And you?`], shy: ['Fine. I’m… fine.'], blunt: ['Alive.'], warm: [`Sit, sit. Tell me everything.`], grand: ['Planning, always planning.'] }, evade: { any: ['Another time.', 'Hm? Oh. Yes.'] }, refuse: { any: [`Not now, ${n}.`], blunt: ['Leave me be.'] }, hostile: { any: [`I have nothing to say to you, ${n}.`] } },
     gossip: { accept: { any: ['I knew it. I knew something was wrong.', 'Really? I’ll keep my eyes open.'], warm: ['That’s sad to hear.'], sly: ['Interesting. Go on.'] }, evade: { any: ['People say all sorts of things.', 'I’d rather hear it from them.'] }, refuse: { any: [`I don’t believe that, ${n}.`, 'You shouldn’t spread that.'] }, hostile: { any: [`And what do you say about me when I’m gone, ${n}?`] } },

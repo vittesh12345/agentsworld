@@ -31,7 +31,8 @@ export type Inventory = Partial<Record<ItemId, number>>;
 export type TechId =
   | 'fire' | 'cooking' | 'knapping' | 'spears' | 'fishing' | 'shelter' | 'hidework' | 'herbalism'
   | 'basketry' | 'farming' | 'taming' | 'husbandry' | 'pottery' | 'carpentry' | 'storage'
-  | 'weaving' | 'roads' | 'masonry' | 'wells' | 'plough' | 'irrigation' | 'smelting' | 'toolsmithing' | 'writing';
+  | 'weaving' | 'roads' | 'masonry' | 'wells' | 'plough' | 'irrigation' | 'smelting' | 'toolsmithing' | 'writing'
+  | 'ironworking' | 'milling' | 'castles' | 'printing' | 'steam' | 'medicine' | 'electricity' | 'engines' | 'computing' | 'internet' | 'solar' | 'robotics' | 'fusion' | 'antigravity' | 'starflight';
 
 /** Social inventions. They exist only once an agent proposes one and others go along. */
 export type InstitutionKind = 'council' | 'currency' | 'market' | 'faith' | 'school' | 'guild' | 'watch' | 'festival';
@@ -39,7 +40,8 @@ export type LawKind = 'share_food' | 'no_theft' | 'no_violence' | 'work_duty' | 
 
 export type BuildingKind =
   | 'campfire' | 'hut' | 'house' | 'stonehouse' | 'storehouse' | 'field' | 'pen' | 'workshop'
-  | 'smithy' | 'market' | 'shrine' | 'hall' | 'school' | 'well';
+  | 'smithy' | 'market' | 'shrine' | 'hall' | 'school' | 'well'
+  | 'windmill' | 'castle' | 'factory' | 'arcade' | 'tower' | 'fusionplant' | 'spaceport';
 
 export type AnimalKind = 'rabbit' | 'deer' | 'boar' | 'goat' | 'aurochs' | 'wolf' | 'bear';
 export type NodeKind = 'tree' | 'berry' | 'root' | 'wildgrain' | 'herb' | 'reed' | 'rock' | 'flint' | 'clay' | 'ore' | 'shell' | 'fishing';
@@ -137,7 +139,7 @@ export interface ResourceNode { id: Id; kind: NodeKind; x: number; y: number; am
 export interface Animal {
   id: Id; kind: AnimalKind; x: number; y: number; hx: number; hy: number; tx: number; ty: number; hp: number; facing: 1 | -1;
   mood: 'graze' | 'walk' | 'flee' | 'stalk' | 'rest'; until: number; female: boolean; young: number;
-  owner: Id | null; pen: Id | null; trust: number; hunted: number; lastMilk: number; prey: Id | null;
+  owner: Id | null; pen: Id | null; trust: number; hunted: number; /** how winded it is from running, in ticks */ wind?: number; lastMilk: number; prey: Id | null;
 }
 
 export interface Crop { stage: 'cleared' | 'growing' | 'ripe' | 'failed'; growth: number; health: number; tended: number; planted: number }
@@ -163,7 +165,7 @@ export type Stance = 'accept' | 'refuse' | 'counter' | 'evade' | 'hostile';
 
 export interface Assembly {
   id: Id; caller: Id | 'voice'; x: number; y: number; phase: 'gather' | 'debate' | 'vote' | 'done'; until: number; attendees: Id[]; spoke: Id[];
-  law?: Law; idea?: { kind: InstitutionKind; name: string; text: string; founder: Id }; accused?: { id: Id; crime: string }; next: number; title: string; festival?: boolean; whisper?: boolean; yes?: Id[]; no?: Id[]; asked?: Id[]; heard?: Id[];
+  law?: Law; idea?: { kind: InstitutionKind; name: string; text: string; founder: Id }; accused?: { id: Id; crime: string }; /** someone asks to be followed */ lead?: { id: Id; text: string }; next: number; title: string; festival?: boolean; whisper?: boolean; yes?: Id[]; no?: Id[]; asked?: Id[]; heard?: Id[];
 }
 
 export type EventKind =
@@ -187,7 +189,7 @@ export interface World {
   convos: Record<Id, Convo>; assembly: Assembly | null; zones: Zone[]; whispers: Whisper[]; pools?: Pool[]; /** how many times faster than usual people learn, discover and build */ learning?: number;
   events: WorldEvent[]; stats: Stat[]; wear: Record<number, number>; roads: Record<number, 1>;
   leader: Id | null; leaderSince: number; leaderTitle: string; polity: Agenda; caveStock: Inventory; treasury: number;
-  era: string; settlement: string; discovered: Partial<Record<TechId, { by: Id; name: string; t: number }>>;
+  era: string; /** which of AGES they live in */ age?: number; settlement: string; discovered: Partial<Record<TechId, { by: Id; name: string; t: number }>>;
   prices: Partial<Record<ItemId, { v: number; n: number; t: number }>>; tradeCount: number; weather: { kind: 'clear' | 'rain' | 'snow' | 'storm' | 'drought'; until: number };
   popCap: number; counters: Record<string, number>;
   /** The one person the player lives as. On autopilot, or while no page is open, that person thinks for themself again. */

@@ -1,4 +1,5 @@
-import { BUILDINGS, DAY, GROWN, ITEMS, TECHS } from './constants';
+import { bName, BUILDINGS, DAY, GROWN, ITEMS, TECHS } from './constants';
+import { advance } from './ages';
 import { believe, emit, note, remember, say } from './memory';
 import { isAdult, living, stance } from './people';
 import { chance, clamp, dist, pick, rand } from './rng';
@@ -13,11 +14,12 @@ import { add, commons } from './worldx';
  */
 export type Influence =
   | { kind: 'priority'; focus: Agenda['focus'] } | { kind: 'explore'; x: number; y: number } | { kind: 'law'; law: LawKind; text?: string } | { kind: 'support'; agent: number }
-  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'heal'; agent?: number } | { kind: 'kill'; agent: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
+  | { kind: 'project'; building: BuildingKind } | { kind: 'gift'; item: ItemId; n: number } | { kind: 'water'; agent?: number } | { kind: 'heal'; agent?: number } | /** let the years run until this age */ { kind: 'age'; to: number } | { kind: 'kill'; agent: number } | { kind: 'idea'; tech: TechId } | { kind: 'zone'; zone: Zone['kind']; x: number; y: number; r: number } | { kind: 'clear_zone'; id: number };
 
 const LAWS: Record<LawKind, string> = { share_food: 'A share of every gathering goes to the common store.', no_theft: 'No one takes what another has gathered.', no_violence: 'No one raises a hand against another of us.', work_duty: 'Everyone who can work does a share of the common work.', tax: 'Each household gives a tenth to the common store.', protect_wilds: 'We leave enough beasts and trees to come back next year.', welcome_strangers: 'Those who come out of the east may sit at our fire.', custom: '' };
 export function influence(w: World, i: Influence): string {
   if (i.kind === 'clear_zone') { w.zones = w.zones.filter(z => z.id !== i.id); return 'The mark on the land faded.'; }
+  if (i.kind === 'age') return advance(w, i.to);
   if (i.kind === 'heal') {
     const all = i.agent != null ? [w.agents[i.agent]].filter(Boolean) : living(w); if (!all.length) return 'That person is gone.'; const hurt = all.filter(a => a.health < 99.5 || a.ill > 0); if (!hurt.length) return i.agent != null ? `${all[0].name} is already well.` : 'Everyone is already well.';
     for (const a of hurt) { a.health = 100; a.ill = 0; delete a.lastHarm; remember(w, a, { text: 'My wounds closed and my sickness left me, all at once. I do not know why.', kind: 'omen', emotion: 0.8, importance: 7 }); believe(w, a, 'the_voice', null, 'Something out there wishes us well.', 0.8, 0.4); note(w, a, 'Was healed by something unseen', 'omen', true); }
@@ -33,7 +35,7 @@ export function influence(w: World, i: Influence): string {
     case 'explore': text = 'Go and see what is there.'; x = clamp(i.x, 1, w.w - 2); y = clamp(i.y, 1, w.h - 2); v.x = x; v.y = y; break;
     case 'law': text = i.text?.slice(0, 140) || LAWS[i.law]; v.law = i.law; if (w.assembly) return 'They are already gathered about something else.'; if (!convene(w, null, `law:${i.law}`, text)) return 'No one came.'; if (w.assembly) (w.assembly as { whisper?: boolean }).whisper = true; break;
     case 'support': { const a = w.agents[i.agent]; if (!a) return 'That person is gone.'; text = `Look to ${a.name}.`; v.agent = a.id; x = a.x; y = a.y; break; }
-    case 'project': text = `Raise a ${BUILDINGS[i.building].name}. All of you.`; v.building = i.building; break;
+    case 'project': text = `Raise a ${bName(i.building, w.age)}. All of you.`; v.building = i.building; break;
     case 'gift': { const n = clamp(Math.floor(i.n), 1, 40); add(commons(w, w.center)?.stock ?? w.caveStock, i.item, n); text = `Take these ${ITEMS[i.item].name}.`; break; }
     case 'water': {
       const a = i.agent != null ? w.agents[i.agent] : null; if (i.agent != null && !a) return 'That person is gone.'; const at = dry(w, a ?? w.center); if (!at) return 'There was no open ground to leave it on.'; x = at.x; y = at.y; text = 'Here is water. Drink.';
@@ -53,5 +55,5 @@ function dry(w: World, p: { x: number; y: number }) { const b = runtime(w).built
 function hear(w: World, a: Agent, v: Whisper, m: 'heeded' | 'misread' | 'resented', i: Influence) {
   const wrong = pick(w, ['It was a warning about the river.', 'It wants something from me.', 'It spoke of someone I knew.', 'It meant winter.']); remember(w, a, { text: m === 'misread' ? `I heard a voice on the wind. I think it said: ${wrong}` : `I heard a voice on the wind: “${v.text}”${m === 'resented' ? ' I will not be told what to do.' : ''}`, kind: 'omen', emotion: m === 'resented' ? -0.4 : 0.35, importance: 6 });
   believe(w, a, 'the_voice', null, m === 'resented' ? 'Something out there wants to rule us.' : m === 'misread' ? 'Something speaks, but it is hard to understand.' : 'Something out there wishes us well.', m === 'resented' ? -0.6 : m === 'misread' ? 0.1 : i.kind === 'gift' || i.kind === 'water' ? 0.8 : 0.5, 0.4); if (chance(w, 0.3) && a.act !== 'sleep') say(w, a, pick(w, m === 'resented' ? ['Did you hear that? I don’t like it.', 'Leave us be!'] : ['Did you hear that?', 'What was that?', 'Hush. Listen.']), 'say');
-  if (m !== 'heeded') return; if (i.kind === 'explore' && chance(w, 0.2 + a.traits.curiosity * 0.5) && isAdult(a) && reachable(w, v.x!, v.y!)) a.agenda.push({ kind: 'explore', text: 'see the place the Voice spoke of', t: w.tick, tries: 0, why: 'a voice told me to' }); if (i.kind === 'idea' && !a.knows[i.tech]) { a.ideas[i.tech] = (a.ideas[i.tech] ?? 0) + 7; note(w, a, 'Had a strange dream', 'omen', true); } if (i.kind === 'support' && a.id !== i.agent && w.agents[i.agent]) { const r = a.rel[i.agent]; if (r) r.respect = clamp(r.respect + 9, -100, 100); } if (i.kind === 'project' && isAdult(a)) a.agenda.push({ kind: `found:${i.building}`, text: `raise a ${BUILDINGS[i.building].name}, as the Voice asked`, t: w.tick, tries: 0, why: 'a voice asked for it' });
+  if (m !== 'heeded') return; if (i.kind === 'explore' && chance(w, 0.2 + a.traits.curiosity * 0.5) && isAdult(a) && reachable(w, v.x!, v.y!)) a.agenda.push({ kind: 'explore', text: 'see the place the Voice spoke of', t: w.tick, tries: 0, why: 'a voice told me to' }); if (i.kind === 'idea' && !a.knows[i.tech]) { a.ideas[i.tech] = (a.ideas[i.tech] ?? 0) + 7; note(w, a, 'Had a strange dream', 'omen', true); } if (i.kind === 'support' && a.id !== i.agent && w.agents[i.agent]) { const r = a.rel[i.agent]; if (r) r.respect = clamp(r.respect + 9, -100, 100); } if (i.kind === 'project' && isAdult(a)) a.agenda.push({ kind: `found:${i.building}`, text: `raise a ${bName(i.building, w.age)}, as the Voice asked`, t: w.tick, tries: 0, why: 'a voice asked for it' });
 }

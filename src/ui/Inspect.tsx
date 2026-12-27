@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { BUILDINGS, ITEMS, TECHS } from '../../engine/constants';
+import { bName, iName, BUILDINGS, ITEMS, TECHS } from '../../engine/constants';
 import type { DecisionRecord, Inventory, ItemId, TimelineEntry } from '../../engine/types';
 import type { Detail } from '../../engine/protocol';
 import { game, useGame } from '../game';
 import { ago, Bar, Btn, cap, Face, Icon, Mind, when, Who } from './bits';
 
 const NEED: Record<string, string> = { food: 'Food', water: 'Water', rest: 'Rest', warmth: 'Warmth', safety: 'Safety', shelter: 'Shelter', social: 'Company', status: 'Standing', purpose: 'Purpose', belonging: 'Belonging' };
-export const Things = ({ inv, none = 'Nothing' }: { inv: Inventory; none?: string }) => { const e = Object.entries(inv).filter(([, n]) => (n ?? 0) >= 0.5); return e.length ? <ul className="things">{e.sort((a, b) => b[1]! - a[1]!).map(([k, n]) => <li key={k}><b>{Math.round(n!)}</b> {ITEMS[k as ItemId].name}</li>)}</ul> : <p className="quiet">{none}</p>; };
+export const Things = ({ inv, none = 'Nothing' }: { inv: Inventory; none?: string }) => { const e = Object.entries(inv).filter(([, n]) => (n ?? 0) >= 0.5); return e.length ? <ul className="things">{e.sort((a, b) => b[1]! - a[1]!).map(([k, n]) => <li key={k}><b>{Math.round(n!)}</b> {iName(k as ItemId, game.soc?.age)}</li>)}</ul> : <p className="quiet">{none}</p>; };
 const TABS = [['now', 'Now'], ['mind', 'Mind'], ['people', 'Ties'], ['memory', 'Memory'], ['life', 'Life']] as const;
 
 export function Inspect() {
@@ -33,7 +33,7 @@ function Now({ d }: { d: Detail }) {
     <section><h3>Plan</h3>{d.plan.length ? <ol className="steps">{d.plan.slice(0, 5).map((s, i) => <li key={i}>{cap(s)}</li>)}</ol> : <p className="quiet">Nothing decided yet.</p>}{d.planned.length > 0 && <><h4>Meaning to do later</h4><ul className="plain">{d.planned.map((x, i) => <li key={i}>{cap(x.text)}{x.why && <small>{x.why}</small>}</li>)}</ul></>}</section>
     <section><h3>Goals</h3>{goals.length ? <ul className="plain">{goals.map(x => <li key={x.id}>To {x.text}</li>)}</ul> : <p className="quiet">No particular goal.</p>}</section>
     <section><h3>Needs</h3><Bar label="Health" v={d.health} />{Object.entries(d.needs).map(([k, v]) => <Bar key={k} label={NEED[k]} v={v} />)}</section>
-    <section><h3>Carrying</h3><Things inv={d.inv} /><p>{b ? <>Lives in <button type="button" className="who" onClick={() => game.open({ kind: 'building', id: b.id })}>a {BUILDINGS[b.kind].name}</button>.</> : 'Sleeps in the cave.'} {d.contract && cap(d.contract) + '.'}</p></section>
+    <section><h3>Carrying</h3><Things inv={d.inv} /><p>{b ? <>Lives in <button type="button" className="who" onClick={() => game.open({ kind: 'building', id: b.id })}>a {bName(b.kind, game.soc?.age)}</button>.</> : 'Sleeps in the cave.'} {d.contract && cap(d.contract) + '.'}</p></section>
     <section><h3>Skills</h3>{Object.entries(d.skills).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => <Bar key={k} label={cap(k)} v={v} tone="var(--slate)" />)}<h4>Crafts known</h4><p>{d.knows.length ? d.knows.map(t => TECHS[t].name).join(', ') : 'None yet, only hands and teeth'}</p></section>
     <Recent d={d} />
   </>;
@@ -71,7 +71,7 @@ const Life = ({ items }: { items: TimelineEntry[] }) => <ol className="life">{[.
 
 function BuildingPanel({ id }: { id: number }) {
   const g = useGame(), b = g.building(id); useEffect(() => { if (!b && g.select?.kind === 'building') g.set({ select: null }); }, [b, g]); if (!b) return null; const def = BUILDINGS[b.kind], own = g.householdName(b.household), c = b.crop; const inst = b.institution != null ? g.soc?.institutions.find(i => i.id === b.institution) : null;
-  return <><header className="head"><div><h2>{cap(b.name ?? def.name)}</h2><p>{cap(def.blurb)}. {b.public ? 'It belongs to everyone.' : own ? `It belongs to ${own}.` : b.owner != null ? `It belongs to ${g.name(b.owner)}.` : ''}</p></div></header>
+  return <><header className="head"><div><h2>{cap(b.name ?? bName(b.kind, g.soc?.age))}</h2><p>{cap(def.blurb)}. {b.public ? 'It belongs to everyone.' : own ? `It belongs to ${own}.` : b.owner != null ? `It belongs to ${g.name(b.owner)}.` : ''}</p></div></header>
     <div className="row"><Btn icon="target" label="Keep the camera here" text="Watch this place" on={g.follow?.kind === 'building' && g.follow.id === id} onClick={() => g.set({ follow: { kind: 'building', id }, director: false })} /></div>
     {!b.done && <section><h3>Being built</h3><Bar label="Built" v={b.progress * 100} tone="var(--gold)" />{Object.entries(def.cost).map(([k, n]) => <Bar key={k} label={cap(ITEMS[k as ItemId].name)} v={((b.delivered[k as ItemId] ?? 0) / n!) * 100} tone="var(--slate)" />)}</section>}
     {c && b.done && <section><h3>Crop</h3><p>{{ cleared: 'The ground is cleared and waiting for seed.', growing: 'Green shoots are coming up.', ripe: 'The grain is ripe and ready to cut.', failed: 'The crop has failed.' }[c.stage]}</p>{c.stage === 'growing' && <Bar label="Grown" v={c.growth * 100} />}{c.stage !== 'cleared' && <Bar label="Health" v={c.health} />}</section>}

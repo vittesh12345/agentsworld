@@ -96,7 +96,12 @@ The key is read by the server and used only to call Claude. It is never sent to 
 
 - **Automatic fallback** uses whichever mind is ready. When models fall behind, FallbackMind takes the overflow.
 - **Local model only** never calls Claude.
-- **Claude for important decisions** sends politics, conflict, inventions and life events to Claude and everything else to local models.
+- **Both: Ollama and Claude** sends politics, conflict, inventions and life events to Claude and everything else to local models. It makes a Claude budget last much longer. One small local model is enough:
+
+  ```bash
+  OLLAMA_MODEL=qwen3:1.7b MIND_MODE=claude_important npm start
+  ```
+
 - **Claude whenever available** uses Claude until the budget is spent.
 - **No language model** uses FallbackMind for everything.
 
@@ -110,8 +115,14 @@ Drag to move and scroll to zoom. Click a person or a building.
 - **Show**, under the small map, colours the valley by hunger, danger, groups, ownership, jobs, wealth, territory or influence.
 - **Director** cuts between the most interesting things by itself.
 - The film icon beside an event replays it.
-- **People** has a few helping hands at the top: bring in up to 20 more people at a time (the valley holds 60), heal everyone, and set how fast people learn and build. New worlds start on Fast, three times the usual rate. More people means more model calls.
+- **People** has a few helping hands at the top: bring in up to 20 more people at a time (the valley holds 60), heal everyone, and set how fast people learn and build. New worlds start on Fast, three times the usual rate. More people means more model calls. **Jump ahead in time** is there too.
 - **Voice** is how you speak to them: whisper a priority, suggest a law, leave a gift, give water, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
+
+### The ages
+
+Stone, Metal, Medieval, Steam, the 1990s, the present day, the Near Future and the Far Future. An age begins once people have found its key crafts, and it changes their homes, clothes, tools, roads, weapons, pace of work and the way they talk. Each age also has its own great works to build, from a windmill to a spaceport. With learning on Fast, the Metal Age usually comes within about two weeks of world time.
+
+To get there sooner, open **People**, choose an age under **Jump ahead in time** and press the button. Everyone keeps their memories, ties and quarrels, learns the crafts of the new age and gets a home. There is no way back, so save first if you might want one.
 
 Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, `+` and `-` zoom, `0` whole valley, `Esc` let go.
 
@@ -129,13 +140,13 @@ When you become someone, the map gives way to a view on foot. Switch between **M
 | Run | Hold `Shift` | Push the pad to its edge |
 | Look around | Drag, or left and right arrows | Drag the view |
 | Use what is in front of you | `E`, or click it | Tap it |
-| Hunt, chop, gather, dig, eat, drink, talk, sleep | `1` to `9`, or the buttons | The buttons |
+| Hunt, chop, gather, dig, fish, eat, drink, talk, sleep, lead | `1` to `9` and `0`, or the buttons | The buttons |
 | Stop what you are doing | `X` | **Stop** |
 
-The quick buttons say what they would act on. Hunt leaves wolves and bears alone unless you click one yourself. Walking runs in real time whatever speed the world is set to, and you cannot walk away in the middle of a talk. The view on foot needs WebGL 2; without it you stay on the map.
+The quick buttons say what they would act on. Hunt leaves wolves and bears alone unless you click one yourself. Prey tires as it runs and slows down when hurt, so keep after it. A spear helps, and later ages bring bows, rifles and stun beams. Walking runs in real time whatever speed the world is set to, and you cannot walk away in the middle of a talk. The view on foot needs WebGL 2; without it you stay on the map.
 
 - **Talk.** Pick a person, type your own words if you like, and choose what you want from them. Claude and local models read what you wrote and answer it. The fallback rules only see what kind of talk it was. When someone speaks to you, a card appears over the map and time slows while you answer.
-- **Lead.** Ask people to stand behind you. When about a third of the grown people follow you, and at least three, they treat you as leader. You can call gatherings, propose laws and councils, and ask people to do work.
+- **Lead.** Press **Lead** to call everyone together and ask them to follow you, or win people over one at a time. When a fifth of the grown people follow you, and at least two, they treat you as leader. Sharing food, teaching and good hunting earn respect. You can call gatherings, propose laws and councils, and ask people to do work.
 - **Move society on.** Try ideas, build, teach and trade. Discoveries spread the way everyone else's do.
 - **Fight or kill.** You can turn on any grown person. The people who see it remember, and it counts as a crime. You can also end a life from outside, with **Kill** on a person's panel. That asks first.
 - **Autopilot.** Your character thinks with the same kind of mind as the others, and with a model you can give it an aim. It also takes over whenever no page is open. If you leave the page open and do nothing, simple reflexes keep you fed, watered and rested.

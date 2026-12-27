@@ -29,7 +29,7 @@ describe('people', () => {
     expect(() => unpack({ hello: 1 })).toThrow(); expect(() => unpack({ ...pack(a.w, 'x', 0, 4), v: 999 })).toThrow();
   }, 60_000);
   it('drink water the Voice leaves beside them, until it is gone', () => {
-    const sim = run(7, DAY / 2), w = sim.w, q: any[] = []; sim.onThink = r => q.push(r); const a = Object.values(w.agents).find(x => x.age >= 14 && x.act !== 'sleep' && x.convo == null && x.assembly == null)!; a.needs.water = 20;
+    const sim = run(7, DAY / 2), w = sim.w, q: any[] = []; sim.onThink = r => q.push(r); const a = Object.values(w.agents).find(x => x.age >= 14 && x.act !== 'sleep' && x.plan?.kind !== 'drink' && x.convo == null && x.assembly == null)!; a.needs.water = 20;
     expect(sim.influence({ kind: 'water', agent: a.id })).toBe(`Water now lies beside ${a.name}.`); const p = w.pools![0]; expect(Math.hypot(p.x - a.x, p.y - a.y)).toBeLessThan(7.5); expect(p.left).toBe(4);
     for (let i = 0; i < 300 && a.needs.water < 90; i++) { sim.tick(); for (const r of q.splice(0)) if (sim.pending.has(r.key)) sim.apply(r.key, fallbackThink(w, r), { source: 'fallback' }); }
     expect(a.needs.water).toBeGreaterThan(90); expect(w.pools![0].left).toBeLessThan(4); expect(unpack(JSON.parse(JSON.stringify(pack(w, 'x', 0, 1)))).pools).toEqual(w.pools);
