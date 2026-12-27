@@ -72,9 +72,46 @@ export const TECHS: Record<TechId, TechDef> = {
   plough: { name: 'the plough', requires: ['husbandry', 'farming', 'carpentry'], hard: 1.8, inspiredBy: { farm: 4, herd: 3 }, uses: { wood: 3 }, insight: 'let the ox drag the digging stick', blurb: 'bigger harvests' },
   irrigation: { name: 'irrigation', requires: ['farming'], hard: 2, inspiredBy: { farm: 4 }, insight: 'cut a channel and watched the river come to the seeds', blurb: 'crops that survive drought' },
   smelting: { name: 'smelting copper', requires: ['pottery'], hard: 2.2, inspiredBy: { ore: 4, craft: 2, cook: 1 }, uses: { ore: 1, wood: 2 }, insight: 'saw green stone weep bright metal in a hot kiln', blurb: 'copper' },
-  toolsmithing: { name: 'copper tools', requires: ['smelting'], hard: 1.5, inspiredBy: { craft: 4, ore: 2 }, uses: { metal: 1 }, insight: 'hammered the metal while it glowed and it kept its edge', blurb: 'the finest tools' },
+  toolsmithing: { name: 'copper tools', requires: ['smelting'], hard: 1.5, inspiredBy: { craft: 4, ore: 2 }, uses: { ore: 1, wood: 1 }, insight: 'hammered the metal while it glowed and it kept its edge', blurb: 'the finest tools' },
   writing: { name: 'writing', requires: ['pottery'], hard: 2.6, inspiredBy: { trade: 4, teach: 3, store: 1 }, uses: { clay: 1 }, insight: 'pressed marks in clay so that a debt could not be forgotten', blurb: 'records that outlive memory' },
+  ironworking: { name: 'ironworking', requires: ['toolsmithing'], hard: 1.6, inspiredBy: { ore: 3, smith: 4, craft: 2, wood: 1 }, uses: { ore: 1, wood: 2 }, insight: 'blew the fire hotter than ever before and drew iron from the red stone', blurb: 'bows, ploughshares and steel edges' },
+  milling: { name: 'windmills', requires: ['farming', 'carpentry'], hard: 1.6, inspiredBy: { farm: 3, grain: 3, build: 2 }, uses: { wood: 2 }, insight: 'hung sails on a wheel and let the wind grind the grain', blurb: 'flour without sore arms' },
+  castles: { name: 'castle building', requires: ['masonry'], hard: 1.7, inspiredBy: { stone: 4, build: 3, guard: 2 }, uses: { stone: 3 }, insight: 'raised a wall so high that no one could climb it', blurb: 'towers and strong walls' },
+  printing: { name: 'printing', requires: ['writing', 'milling'], hard: 1.7, inspiredBy: { teach: 3, craft: 3, trade: 2 }, uses: { wood: 1 }, insight: 'inked carved letters and pressed the same page a hundred times', blurb: 'books, and ideas that travel' },
+  steam: { name: 'steam engines', requires: ['ironworking'], hard: 1.9, inspiredBy: { ore: 2, smith: 3, cook: 2, craft: 2 }, uses: { ore: 1, wood: 2 }, insight: 'saw steam lift a heavy lid, and made it turn a wheel', blurb: 'factories and machines' },
+  medicine: { name: 'medicine', requires: ['herbalism', 'printing'], hard: 1.8, inspiredBy: { heal: 4, herbs: 3 }, uses: { herbs: 1 }, insight: 'found what makes people sick, too small to see', blurb: 'far less sickness' },
+  electricity: { name: 'electricity', requires: ['steam'], hard: 1.9, inspiredBy: { experiment: 3, craft: 3, smith: 2 }, uses: { ore: 1 }, insight: 'spun a magnet in a coil and lit a room', blurb: 'light at night' },
+  engines: { name: 'motor cars', requires: ['steam'], hard: 1.8, inspiredBy: { craft: 3, smith: 3, explore: 2 }, uses: { ore: 1 }, insight: 'put a small engine on four wheels and drove it down the road', blurb: 'cars and tractors' },
+  computing: { name: 'computers', requires: ['electricity', 'printing'], hard: 2, inspiredBy: { experiment: 3, teach: 3, trade: 1 }, uses: { ore: 1 }, insight: 'taught a machine to follow a list of instructions', blurb: 'games, sums and letters on a screen' },
+  internet: { name: 'the internet', requires: ['computing'], hard: 1.9, inspiredBy: { teach: 3, trade: 3, experiment: 2 }, uses: { ore: 1 }, insight: 'joined the machines together so that anyone could ask anyone anything', blurb: 'phones, and news in an instant' },
+  solar: { name: 'solar power', requires: ['electricity'], hard: 1.8, inspiredBy: { farm: 1, craft: 3, build: 2 }, uses: { stone: 1 }, insight: 'laid dark glass on a roof and drew power from the sun', blurb: 'clean power on every roof' },
+  robotics: { name: 'robots', requires: ['internet', 'engines'], hard: 2, inspiredBy: { craft: 3, experiment: 3, build: 2 }, uses: { ore: 2 }, insight: 'built a helper that learned the work by watching', blurb: 'helpers for heavy work' },
+  fusion: { name: 'fusion power', requires: ['solar'], hard: 2.1, inspiredBy: { experiment: 4, smith: 2 }, uses: { ore: 2 }, insight: 'held a tiny star inside a ring and it kept burning', blurb: 'power without end' },
+  antigravity: { name: 'hover drives', requires: ['fusion'], hard: 2.2, inspiredBy: { experiment: 4, explore: 2 }, uses: { ore: 2 }, insight: 'switched on a plate and watched it hang in the air', blurb: 'cars that float' },
+  starflight: { name: 'starflight', requires: ['fusion', 'robotics'], hard: 2.3, inspiredBy: { explore: 4, experiment: 3 }, uses: { ore: 2 }, insight: 'left the sky behind and came home to tell of it', blurb: 'ships to other worlds' },
 };
+/** The ages a people can live through. Each begins once all its key crafts have been found. */
+export interface AgeDef { name: string; short: string; blurb: string; keys: TechId[]; /** great works of the age */ works: BuildingKind[]; /** how much faster work goes */ pace: number; /** how much faster people travel */ legs: number; /** how often people fall sick or die of age, against the stone age */ frail: number; /** how people of the age talk */ talk: string }
+export const AGES: AgeDef[] = [
+  { name: 'the Stone Age', short: 'Stone Age', blurb: 'fire, flint and the cave', keys: [], works: [], pace: 1, legs: 1, frail: 1, talk: 'as someone who has never seen a town, a machine or a book. No modern words' },
+  { name: 'the Metal Age', short: 'Metal Age', blurb: 'copper tools and the first writing', keys: ['smelting', 'toolsmithing'], works: ['smithy'], pace: 1.1, legs: 1, frail: 1, talk: 'as a villager of the first copper age, who has never seen a machine or a printed book. No modern words' },
+  { name: 'the Medieval Age', short: 'Medieval Age', blurb: 'castles, windmills and iron', keys: ['ironworking', 'milling', 'castles'], works: ['windmill', 'castle'], pace: 1.25, legs: 1.05, frail: 0.9, talk: 'as a plain-spoken villager of the Middle Ages would. You know castles, mills, iron and lords, and nothing later' },
+  { name: 'the Age of Steam', short: 'Age of Steam', blurb: 'factories, printed books and engines', keys: ['printing', 'steam'], works: ['factory'], pace: 1.5, legs: 1.1, frail: 0.65, talk: 'as someone of the 1800s would. You know steam, factories, newspapers and trains, and nothing later' },
+  { name: 'the 1990s', short: '1990s', blurb: 'cars, electric light and home computers', keys: ['electricity', 'engines', 'computing'], works: ['arcade'], pace: 1.8, legs: 1.25, frail: 0.4, talk: 'as someone in the 1990s would. You know cars, television, cassettes and home computers, but not smartphones' },
+  { name: 'the present day', short: 'Present day', blurb: 'phones, the internet and solar roofs', keys: ['internet', 'solar'], works: ['tower'], pace: 2, legs: 1.3, frail: 0.3, talk: 'as someone living today would. You know phones, the internet and solar power' },
+  { name: 'the Near Future', short: 'Near Future', blurb: 'robot helpers and fusion power', keys: ['robotics', 'fusion'], works: ['fusionplant'], pace: 2.4, legs: 1.4, frail: 0.15, talk: 'as someone fifty years after today would. Robots and fusion power are ordinary to you' },
+  { name: 'the Far Future', short: 'Far Future', blurb: 'floating cars and ships to the stars', keys: ['antigravity', 'starflight'], works: ['spaceport'], pace: 3, legs: 1.5, frail: 0.06, talk: 'as someone centuries after today would. Starships and floating cars are ordinary to you' },
+];
+/** The age each craft belongs to. */
+export const TECH_AGE = Object.fromEntries((Object.keys(TECHS) as TechId[]).map(t => [t, t === 'writing' ? 1 : t === 'medicine' ? 3 : Math.max(0, AGES.findIndex(a => a.keys.includes(t)))])) as Record<TechId, number>;
+/** The same thing goes by a different name in a later age. */
+const LATER: Record<string, [number, string][]> = {
+  spear: [[2, 'bow'], [3, 'rifle'], [6, 'stun beam']], axe: [[2, 'iron axe'], [3, 'steel axe'], [4, 'chainsaw'], [6, 'laser cutter']], metaltools: [[2, 'iron tools'], [3, 'steel tools'], [4, 'power tools'], [6, 'smart tools']], clothes: [[7, 'smart suit']],
+  hut: [[2, 'cottage'], [4, 'small house'], [6, 'living pod']], house: [[2, 'half-timbered house'], [3, 'brick house'], [4, 'family house'], [5, 'modern house'], [6, 'smart home']], stonehouse: [[2, 'manor'], [3, 'town house'], [4, 'villa'], [5, 'glass villa'], [6, 'dome home']], storehouse: [[2, 'barn'], [3, 'warehouse'], [4, 'supermarket']], smithy: [[3, 'metal works'], [6, 'printer hall']], workshop: [[4, 'garage'], [6, 'maker lab']], hall: [[4, 'town hall'], [7, 'council dome']],
+};
+const nameIn = (k: string, plain: string, age = 0) => { let n = plain; for (const [g, s] of LATER[k] ?? []) if (age >= g) n = s; return n; };
+export const bName = (k: BuildingKind, age?: number) => nameIn(k, BUILDINGS[k].name, age);
+export const iName = (k: ItemId, age?: number) => nameIn(k, ITEMS[k].name, age);
 export const TECH_IDS = Object.keys(TECHS) as TechId[];
 
 export interface BuildingDef { name: string; w: number; h: number; cost: Inventory; work: number; needs: TechId | null; sleeps?: number; shelter?: number; public?: boolean; blurb: string }
@@ -93,6 +130,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   hall: { name: 'council hall', w: 4, h: 3, cost: { wood: 24, stone: 16 }, work: 640, needs: 'carpentry', public: true, blurb: 'where the people decide' },
   school: { name: 'school', w: 3, h: 2, cost: { wood: 18, stone: 6 }, work: 400, needs: 'carpentry', public: true, blurb: 'where the young learn' },
   well: { name: 'well', w: 1, h: 1, cost: { stone: 10 }, work: 200, needs: 'wells', public: true, blurb: 'water at hand' },
+  windmill: { name: 'windmill', w: 2, h: 2, cost: { wood: 16, stone: 8 }, work: 380, needs: 'milling', public: true, blurb: 'work goes faster for everyone' },
+  castle: { name: 'castle', w: 4, h: 3, cost: { stone: 34, wood: 10 }, work: 760, needs: 'castles', public: true, blurb: 'everyone feels safer near it' },
+  factory: { name: 'factory', w: 4, h: 3, cost: { stone: 24, wood: 12, clay: 6 }, work: 720, needs: 'steam', public: true, blurb: 'work goes faster for everyone' },
+  arcade: { name: 'arcade', w: 3, h: 2, cost: { stone: 14, wood: 12 }, work: 480, needs: 'computing', public: true, blurb: 'company and games, so fewer people are lonely' },
+  tower: { name: 'glass tower', w: 3, h: 3, cost: { stone: 34, clay: 8 }, work: 820, needs: 'internet', public: true, blurb: 'new ideas come more easily' },
+  fusionplant: { name: 'fusion plant', w: 4, h: 3, cost: { stone: 30, clay: 10 }, work: 820, needs: 'fusion', public: true, blurb: 'work goes faster for everyone' },
+  spaceport: { name: 'spaceport', w: 4, h: 3, cost: { stone: 36, wood: 10 }, work: 900, needs: 'starflight', public: true, blurb: 'people arrive from far away' },
 };
 
 export interface RecipeDef { out: ItemId; n: number; from: Inventory; ticks: number; needs: TechId; at?: 'fire' | 'workshop' | 'smithy' }

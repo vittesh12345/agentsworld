@@ -9,7 +9,7 @@ export function createWorld(seed = Math.floor(Math.random() * 1e9), people = 14)
   const w: World = {
     v: SAVE_VERSION, seed, tick: Math.round(HOUR * 6.5), rng: seed | 0, nextId: 1, w: MAP_W, h: MAP_H, cave: t.cave, center: { x: t.cave.x + 0.5, y: t.cave.y + 4 },
     nodes: {}, animals: {}, agents: {}, tombs: [], buildings: {}, households: {}, clans: {}, institutions: {}, laws: [], convos: {}, assembly: null, zones: [], whispers: [], events: [], stats: [], wear: {}, roads: {},
-    leader: null, leaderSince: 0, leaderTitle: 'leader', polity: { focus: 'none', text: '', by: {}, t: 0 }, caveStock: { berries: 14, roots: 8, wood: 4 }, treasury: 0, era: 'Cave band', settlement: 'the cave', discovered: {}, prices: {}, tradeCount: 0,
+    leader: null, leaderSince: 0, leaderTitle: 'leader', polity: { focus: 'none', text: '', by: {}, t: 0 }, caveStock: { berries: 14, roots: 8, wood: 4 }, treasury: 0, era: 'Cave band', age: 0, settlement: 'the cave', discovered: {}, prices: {}, tradeCount: 0,
     weather: { kind: 'clear', until: DAY }, popCap: 60, counters: {},
   };
   populateNature(w);
@@ -75,7 +75,7 @@ export function findSite(w: World, a: Agent, kind: BuildingKind): { x: number; y
   const zone = w.zones.find(z => (kind === 'field' && z.kind === 'farm') || ((kind === 'hut' || kind === 'house' || kind === 'stonehouse') && z.kind === 'homes') || (kind === 'shrine' && z.kind === 'sacred'));
   const heeds = zone && (a.beliefs.find(b => b.topic === 'the_voice' && b.subject === null)?.stance ?? 0) > -0.25;
   const cx = heeds ? zone.x : (kind === 'field' || kind === 'pen') && home ? home.x : w.center.x, cy = heeds ? zone.y : (kind === 'field' || kind === 'pen') && home ? home.y : w.center.y;
-  let best: { x: number; y: number } | null = null, bs = -1e9; const R = kind === 'field' || kind === 'pen' ? 17 : 13;
+  let best: { x: number; y: number } | null = null, bs = -1e9; const R = kind === 'field' || kind === 'pen' ? 17 : d.w * d.h > 6 ? 19 : 13;
   for (let i = 0; i < 260; i++) {
     const x = Math.round(cx + range(w, -R, R)), y = Math.round(cy + range(w, -R, R)); let ok = true, fert = 0;
     for (let yy = -1; yy <= d.h && ok; yy++) for (let xx = -1; xx <= d.w; xx++) { const X = x + xx, Y = y + yy; if (!inMap(X, Y) || !reachable(w, X, Y)) { ok = false; break; } const t = terrainAt(w, X, Y); const inside = xx >= 0 && yy >= 0 && xx < d.w && yy < d.h; if (r.built.has(idx(X, Y))) { ok = false; break; } if (inside && (t <= T.SAND || t === T.CAVE || (kind === 'field' && t === T.ROCK))) { ok = false; break; } if (t === T.FERTILE) fert++; }

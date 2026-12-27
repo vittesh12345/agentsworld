@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PlayChoice, PlayMe } from '../../engine/protocol';
 import { game, useGame } from '../game';
 import { Bar, Btn, cap, Face } from './bits';
-import { ITEMS } from '../../engine/constants';
+import { iName, ITEMS } from '../../engine/constants';
 import type { ItemId } from '../../engine/types';
 
 type Pick = (r: number, then: (x: number, y: number) => void, hint: string) => void;
@@ -38,7 +38,7 @@ function Seat({ m, pick }: { m: PlayMe; pick: Pick }) {
     </>}
     <section><h3>What autopilot aims for</h3><div className="row"><input id="wish" value={wish} maxLength={200} onChange={e => setWish(e.target.value)} onKeyDown={e => e.key === 'Enter' && g.play({ do: 'wish', text: wish })} placeholder="Become leader and build a village" aria-label="What autopilot aims for" /><Btn label="Save this aim" text="Save" disabled={wish.trim() === m.wish} onClick={() => g.play({ do: 'wish', text: wish })} /></div><p className="quiet">Claude and local models read this when they choose for you. The simple fallback rules cannot.</p></section>
     <section><h3>Whom you follow</h3><select id="follows" value={m.follows ?? ''} onChange={e => g.play({ do: 'follow', id: e.target.value ? +e.target.value : null })} aria-label="Whom you follow as leader"><option value="">No one</option><option value={m.id}>Yourself</option>{grown.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{m.followers.length > 0 && <p>Your followers: {m.followers.map(i => g.name(i)).join(', ')}.</p>}</section>
-    <section><h3>Carrying</h3><p className="quiet">{m.load > 0.97 ? 'Your hands are full.' : `${Math.round(m.load * 100)}% of what you can carry.`}</p><ul className="acts">{Object.entries(m.inv).filter(([, n]) => (n ?? 0) >= 0.5).sort((a, b) => b[1]! - a[1]!).map(([k, n]) => <li key={k} className="bag"><span><b>{Math.round(n!)}</b> {ITEMS[k as ItemId].name}</span><Btn label={`Put down the ${ITEMS[k as ItemId].name}`} text="Put down" onClick={() => g.play({ do: 'drop', item: k })} /></li>)}</ul></section>
+    <section><h3>Carrying</h3><p className="quiet">{m.load > 0.97 ? 'Your hands are full.' : `${Math.round(m.load * 100)}% of what you can carry.`}</p><ul className="acts">{Object.entries(m.inv).filter(([, n]) => (n ?? 0) >= 0.5).sort((a, b) => b[1]! - a[1]!).map(([k, n]) => <li key={k} className="bag"><span><b>{Math.round(n!)}</b> {iName(k as ItemId, game.soc?.age)}</span><Btn label={`Put down the ${iName(k as ItemId, game.soc?.age)}`} text="Put down" onClick={() => g.play({ do: 'drop', item: k })} /></li>)}</ul></section>
   </>;
 }
 const Act = ({ c }: { c: PlayChoice }) => <li><button type="button" onClick={() => game.play({ do: 'act', id: c.id })}><span>{c.label}</span>{(c.hint || c.risky) && <small>{[c.hint, c.risky ? 'dangerous' : ''].filter(Boolean).join(', ')}</small>}</button></li>;

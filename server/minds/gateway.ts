@@ -36,7 +36,7 @@ export class MindGateway {
     if (Date.now() - this.claudes.at > 1000 || this.claudes.key !== key) this.claudes = { at: Date.now(), key, map: cast(this.host.world(), up) }; return this.claudes.map.get(agent) ?? up[0];
   }
   /** What this person usually thinks with under the current mode, for the page. */
-  brainName(agent: number): string { return (['claude_always', 'claude_important'].includes(this.mode) && this.claude.available() ? this.claudeBrain(agent)?.id : undefined) ?? this.brain(agent)?.id ?? ''; }
+  brainName(agent: number): string { const c = this.claude.available() ? this.claudeBrain(agent)?.id : undefined, l = this.brain(agent)?.id; if (c && l && (this.mode === 'claude_important' || this.mode === 'auto')) return `${l} day to day, ${c} for big moments`; return (['claude_always', 'claude_important', 'auto'].includes(this.mode) && this.claude.available() ? this.claudeBrain(agent)?.id : undefined) ?? this.brain(agent)?.id ?? ''; }
   setMix(v: boolean) { this.mix = v; this.minds.at = this.claudes.at = 0; this.pump(); }
   private localUp() { return this.working().length > 0; }
 
