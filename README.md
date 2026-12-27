@@ -110,7 +110,7 @@ Drag to move and scroll to zoom. Click a person or a building.
 - **Show**, under the small map, colours the valley by hunger, danger, groups, ownership, jobs, wealth, territory or influence.
 - **Director** cuts between the most interesting things by itself.
 - The film icon beside an event replays it.
-- **Voice** is your only power: whisper a priority, suggest a law, leave a gift, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
+- **Voice** is your only power: whisper a priority, suggest a law, leave a gift, give water, send an idea in a dream, mark the land. People may ignore you, misunderstand you or resent it.
 
 Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, `+` and `-` zoom, `0` whole valley, `Esc` let go.
 

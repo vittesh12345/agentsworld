@@ -171,9 +171,11 @@ export type EventKind =
   | 'migration' | 'disaster' | 'faith' | 'animal' | 'harvest' | 'friendship' | 'fight' | 'law' | 'voice' | 'learning' | 'era';
 export interface WorldEvent { id: Id; t: number; kind: EventKind; text: string; agents: Id[]; x: number; y: number; weight: number; clip?: boolean }
 
+/** Water the Voice left on the ground: so many drinks, until it dries up. */
+export interface Pool { id: Id; x: number; y: number; left: number; until: number }
 export interface Zone { id: Id; kind: 'farm' | 'homes' | 'sacred' | 'keepout'; x: number; y: number; r: number; t: number }
 /** What the player has done. Agents perceive it as an omen or a whisper, never as a command. */
-export interface Whisper { id: Id; t: number; until: number; kind: 'priority' | 'explore' | 'law' | 'support' | 'project' | 'gift' | 'idea' | 'zone'; text: string; focus?: Agenda['focus']; agent?: Id; building?: BuildingKind; tech?: TechId; x?: number; y?: number; law?: LawKind; heard: Record<Id, 'heeded' | 'ignored' | 'misread' | 'resented'> }
+export interface Whisper { id: Id; t: number; until: number; kind: 'priority' | 'explore' | 'law' | 'support' | 'project' | 'gift' | 'water' | 'idea' | 'zone'; text: string; focus?: Agenda['focus']; agent?: Id; building?: BuildingKind; tech?: TechId; x?: number; y?: number; law?: LawKind; heard: Record<Id, 'heeded' | 'ignored' | 'misread' | 'resented'> }
 
 export interface Stat { t: number; pop: number; food: number; mood: number; homes: number; techs: number; wealthGap: number; trades: number }
 
@@ -182,7 +184,7 @@ export interface World {
   cave: { x: number; y: number }; center: { x: number; y: number };
   nodes: Record<Id, ResourceNode>; animals: Record<Id, Animal>; agents: Record<Id, Agent>; tombs: Tomb[]; buildings: Record<Id, Building>;
   households: Record<Id, Household>; clans: Record<Id, Clan>; institutions: Record<Id, Institution>; laws: Law[];
-  convos: Record<Id, Convo>; assembly: Assembly | null; zones: Zone[]; whispers: Whisper[];
+  convos: Record<Id, Convo>; assembly: Assembly | null; zones: Zone[]; whispers: Whisper[]; pools?: Pool[];
   events: WorldEvent[]; stats: Stat[]; wear: Record<number, number>; roads: Record<number, 1>;
   leader: Id | null; leaderSince: number; leaderTitle: string; polity: Agenda; caveStock: Inventory; treasury: number;
   era: string; settlement: string; discovered: Partial<Record<TechId, { by: Id; name: string; t: number }>>;
