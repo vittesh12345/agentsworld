@@ -26,7 +26,8 @@ export class WorldHost {
   private feet = { x: 0, y: 0, run: false, at: 0 };
   /** The page repeats this while a key is held, so a lost connection never leaves someone walking. */
   steer(x: number, y: number, run: boolean) { this.feet = { x, y, run, at: performance.now() }; }
-  watch(v: boolean) { this.watching = v; this.sim.away(!v); }
+  private left = performance.now();
+  watch(v: boolean) { if (this.watching && !v) this.left = performance.now(); this.watching = v; this.sim.away(!v); }
   /** The world leaves the player time to think: a lot while someone waits for their answer, a little while they choose. */
   private courtesy(): number {
     const p = this.w.player, a = p && this.w.agents[p.id]; if (!p || !a || !this.sim.manual(a.id)) return 1; const s = Math.max(1, this.settings.speed); if ([...this.sim.pending.values()].some(q => this.sim.held(q))) return 0.15 / s;
@@ -36,7 +37,7 @@ export class WorldHost {
   stop() { clearInterval(this.timer); clearInterval(this.beat); this.gateway.clear(); this.autosave(); }
 
   private loop() {
-    const now = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; const stepping = this.stepUntil != null || this.untilDecision; if (this.settings.paused && !stepping) { this.pace = 0; return; }
+    const now = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; if (this.cfg.pauseWhenEmpty && !this.watching && now - this.left > 60_000) { this.pace = 0; return; } const stepping = this.stepUntil != null || this.untilDecision; if (this.settings.paused && !stepping) { this.pace = 0; return; }
     const f = this.feet; if (now - f.at < 450) this.sim.walk(f.x, f.y, f.run, dt); else this.sim.onFoot = null;
     // when people are waiting on a slow model, time itself can slow so that they live by its answers
     let pace = 1; if (this.settings.waitForMinds && this.settings.mode !== 'fallback' && !stepping) { const awake = living(this.w).filter(a => isAdult(a) && a.act !== 'sleep'); const stuck = awake.filter(a => a.pondering || (a.convo != null && this.w.convos[a.convo]?.waiting)).length; pace = Math.max(0.12, 1 - (stuck / Math.max(1, awake.length)) * 1.7); } if (!stepping) pace = Math.min(pace, this.courtesy()); this.pace += (pace - this.pace) * 0.2;

@@ -128,6 +128,28 @@ Keys: `space` pause, `.` one second, `n` until the next decision, `d` director, 
 
 The world saves itself every minute to `saves/autosave.json`. Named saves are in the **Saves** panel.
 
+## Put it online
+
+`deploy/google-cloud.sh` puts the world on Google Cloud's free machine, with its own `https` address and a password, so you can play from a phone too. That machine is too small for Ollama, so people there think with Claude or the fallback rules.
+
+1. Sign in at https://console.cloud.google.com and start the free trial. Google asks for a card.
+2. Choose or make a project at the top of the page, then press the **Activate Cloud Shell** button (`>_`).
+3. Paste this into the terminal that opens:
+
+   ```bash
+   git clone https://github.com/vittesh12345/agentsworld.git; bash agentsworld/deploy/google-cloud.sh
+   ```
+
+4. Paste your Claude key when it asks. It stays invisible, travels encrypted and is kept in a file only the machine's administrator can read. The script ends by printing the address and password.
+
+**What it costs.** One `e2-micro` machine and 30 GB of standard disk are [free every month](https://docs.cloud.google.com/free/docs/free-cloud-features) in three US regions, and the first 200 GB of traffic is free on the [Standard network](https://cloud.google.com/vpc/network-pricing) the script picks. Google's pages disagree on whether the public address is free, so allow up to about $3.65 a month. The trial's $300 credit covers it for 90 days. After that you must upgrade to a paid account or Google stops the machine. Set a budget alert under **Billing**. Claude is billed separately by Anthropic.
+
+**Good to know.** The world pauses a minute after the last page closes, so it spends nothing on Claude while you are away. To update, run `git -C agentsworld pull; bash agentsworld/deploy/google-cloud.sh` and press Enter at the key. Your world, key and password stay. If you stop and start the machine its address changes; run the script again to get the new one. To remove everything from Cloud Shell:
+
+```bash
+gcloud compute instances delete first-society --zone=us-central1-a
+```
+
 ## Living as one of them
 
 Open **You** to arrive under a name of your own, or press **Play as** on anyone aged 14 or over. You choose from the same kinds of actions as everyone else, under the same rules of the world. Only temperament stops hiding things from you: a gentle person can still pick a fight if you say so.
