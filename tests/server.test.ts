@@ -26,3 +26,15 @@ it('never lets the Claude key out: not to the page, the logs, the health check, 
 }, 60_000);
 
 it('turns away other websites', async () => { const { s } = await up(); const r = await fetch(`http://127.0.0.1:${s.port}/api/health`, { headers: { origin: 'https://evil.example' } }); expect(r.status).toBe(403); const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { origin: 'https://evil.example' }); await expect(new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); })).rejects.toThrow(/403/); });
+
+it('keeps strangers out of a world on the internet, and lets in whoever knows the password', async () => {
+  const s = await startServer(cfg({ password: 'open sesame 42' })); closers.push(s.close); const at = `http://127.0.0.1:${s.port}`, host = 'my-world.example'; const ask = (path: string, o: RequestInit = {}) => fetch(at + path, { redirect: 'manual', ...o }); const knock = (cookie?: string, origin = at) => new Promise<string>(ok => { const ws = new WebSocket(at.replace('http', 'ws') + '/ws', { origin, headers: cookie ? { cookie } : {} }); ws.on('message', d => { ok(JSON.parse(String(d)).op); ws.close(); }); ws.on('error', e => ok(e.message)); });
+  for (const p of ['/api/health', '/assets/x.js']) { const r = await ask(p); expect(r.status).toBe(401); expect(await r.text()).not.toContain('people'); } const front = await ask('/'); expect(front.status).toBe(401); expect(await front.text()).toContain('type="password"'); expect(await knock()).toMatch(/403/); expect(await knock('first_society=nope')).toMatch(/403/);
+  const login = (password: string, h: Record<string, string> = {}) => ask('/login', { method: 'POST', body: new URLSearchParams({ password }), headers: h }); expect((await login('wrong')).status).toBe(401); const r = await login('open sesame 42', { 'x-forwarded-proto': 'https' }); expect(r.status).toBe(303); const set = r.headers.get('set-cookie')!; expect(set).toMatch(/HttpOnly/); expect(set).toMatch(/Secure/); expect(set).not.toContain('sesame'); const cookie = set.split(';')[0];
+  expect((await ask('/api/health', { headers: { cookie } })).status).toBe(200); expect(await knock(cookie)).toBe('hello'); expect(await knock(cookie, `https://${host}`)).toMatch(/403/);
+  for (let i = 0; i < 10; i++) await login('guess', { 'x-forwarded-for': '9.9.9.9' }); expect((await login('open sesame 42', { 'x-forwarded-for': '9.9.9.9' })).status).toBe(429); expect((await login('open sesame 42', { 'x-forwarded-for': '9.9.9.9, 8.8.8.8' })).status).toBe(303);
+}, 20_000);
+
+it('stops the clock a minute after the last page closes, when asked to', async () => {
+  const { s, ws, say } = await up({ pauseWhenEmpty: true }); say({ op: 'speed', v: 24 }); const t0 = s.host.w.tick; await wait(() => s.host.w.tick > t0 + 50); ws.close(); await wait(() => !s.host.watching); const now = performance.now(), clock = vi.spyOn(performance, 'now'); clock.mockImplementation(() => now + 61_000); await new Promise(r => setTimeout(r, 120)); const t1 = s.host.w.tick; await new Promise(r => setTimeout(r, 300)); expect(s.host.w.tick).toBe(t1); s.host.watch(true); clock.mockRestore();
+});

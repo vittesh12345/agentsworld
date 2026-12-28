@@ -42,11 +42,14 @@ class Game {
   }
   goto(x: number, y: number, zoom?: number) { this.set({ focus: { x, y, zoom, at: performance.now() }, follow: null, director: false }); }
 
+  private resting = false; private nap?: ReturnType<typeof setTimeout>;
+  /** A world on another computer sends a lot of data. A page nobody can see lets go of it after a minute, and picks it up again when it is looked at. */
+  rest() { if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return; document.addEventListener('visibilitychange', () => { clearTimeout(this.nap); if (document.hidden) this.nap = setTimeout(() => { this.resting = true; this.ws?.close(); }, 60_000); else if (this.resting) { this.resting = false; this.connect(); } }); }
   connect() {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`); this.ws = ws;
     ws.onopen = () => { this.link = 'open'; this.retry = 600; if (this.select?.kind === 'agent') this.set({ select: this.select }); this.touch(); };
     ws.onmessage = e => this.take(JSON.parse(e.data) as ServerMsg);
-    ws.onclose = () => { if (this.ws !== ws) return; this.link = 'lost'; this.touch(); setTimeout(() => this.connect(), this.retry = Math.min(6000, this.retry * 1.6)); };
+    ws.onclose = () => { if (this.ws !== ws) return; this.link = 'lost'; this.touch(); if (this.resting) return; setTimeout(() => this.connect(), this.retry = Math.min(6000, this.retry * 1.6)); };
   }
   /** Look from above, from behind your own person, or through their eyes. */
   look(v: Game['eyes']) { if (v !== 'map' && !this.canWalkView) { v = 'map'; this.notice('This browser cannot draw the view on foot, so you stay on the map.', true); } this.eyes = v; if (this.me) this.follow = { kind: 'agent', id: this.me.id }; this.director = false; this.replay = null; this.touch(); }
